@@ -34,6 +34,8 @@ model Quadra {
   /// at the arena before an online booking is confirmed. Null turns it off.
   noShowDepositAfter   Int?    @map("no_show_deposit_after")
   noShowDepositPercent Int     @default(50) @map("no_show_deposit_percent")
+  /// The arena's own wording for WhatsApp messages; missing keys use the defaults.
+  messageTemplates     Json?   @map("message_templates")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

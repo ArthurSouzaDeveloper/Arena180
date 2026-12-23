@@ -21,6 +21,7 @@ import { cashRouter, tabRouter } from "./presentation/routes/barRoutes";
 import { auditRouter, userRouter } from "./presentation/routes/userRoutes";
 import mensalistaRoutes from "./presentation/routes/mensalistaRoutes";
 import arenaRoutes from "./presentation/routes/arenaRoutes";
+import { communicationRouter, reportRouter } from "./presentation/routes/reportRoutes";
 
 export function createApp() {
   const app = express();
@@ -64,6 +65,8 @@ export function createApp() {
   app.use("/api/usuarios", userRouter);
   app.use("/api/mensalistas", mensalistaRoutes);
   app.use("/api/arena", arenaRoutes);
+  app.use("/api/relatorios", reportRouter);
+  app.use("/api/comunicacao", communicationRouter);
   app.use("/api/auditoria", auditRouter);
 
   app.use(errorHandler);
