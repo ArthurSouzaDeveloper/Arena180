@@ -5,7 +5,7 @@ import { Booking, Court, CourtHours, Subscription } from "../types";
 import { errorMessage, formatDate, formatMoney, WEEKDAYS } from "../lib/format";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
-import { Checkbox, Input } from "../components/ui/Field";
+import { Checkbox, Input, Select } from "../components/ui/Field";
 import { Button } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { Modal } from "../components/ui/Modal";
@@ -14,6 +14,8 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { Alert } from "../components/ui/Alert";
 import { useFeedback } from "../context/FeedbackContext";
 
+export const SPORTS = ["Futebol society", "Futsal", "Beach tennis", "Vôlei de praia", "Futevôlei", "Padel", "Tênis", "Vôlei", "Basquete", "Poliesportiva"];
+
 interface CourtForm {
   name: string;
   hourlyRate: string;
@@ -21,9 +23,10 @@ interface CourtForm {
   extraBlockMinutes: string;
   extraBlockPrice: string;
   mensalistaHourlyRate: string;
+  sport: string;
 }
 
-const EMPTY_FORM: CourtForm = { name: "", hourlyRate: "", slotMinutes: "60", extraBlockMinutes: "", extraBlockPrice: "", mensalistaHourlyRate: "" };
+const EMPTY_FORM: CourtForm = { sport: "", name: "", hourlyRate: "", slotMinutes: "60", extraBlockMinutes: "", extraBlockPrice: "", mensalistaHourlyRate: "" };
 
 function formFromCourt(court: Court): CourtForm {
   return {
@@ -33,6 +36,7 @@ function formFromCourt(court: Court): CourtForm {
     extraBlockMinutes: court.extraBlockMinutes ? String(court.extraBlockMinutes) : "",
     extraBlockPrice: court.extraBlockPrice ? String(Number(court.extraBlockPrice)) : "",
     mensalistaHourlyRate: court.mensalistaHourlyRate ? String(Number(court.mensalistaHourlyRate)) : "",
+    sport: court.sport ?? "",
   };
 }
 
@@ -44,14 +48,25 @@ function payloadFromForm(form: CourtForm) {
     extraBlockMinutes: form.extraBlockMinutes ? Number(form.extraBlockMinutes) : 0,
     extraBlockPrice: form.extraBlockPrice ? Number(form.extraBlockPrice) : undefined,
     mensalistaHourlyRate: form.mensalistaHourlyRate ? Number(form.mensalistaHourlyRate) : null,
+    sport: form.sport || null,
   };
 }
 
 function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: CourtForm) => void }) {
-  const set = (key: keyof CourtForm) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...form, [key]: e.target.value });
+  const set = (key: keyof CourtForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...form, [key]: e.target.value });
+  const custom = form.sport !== "" && !SPORTS.includes(form.sport);
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <Input label="Nome" required value={form.name} onChange={set("name")} placeholder="Society 1" className="sm:col-span-2" />
+      <Input label="Nome" required value={form.name} onChange={set("name")} placeholder="Society 1" />
+      <Select label="Modalidade" value={form.sport} onChange={set("sport")} hint="Aparece na agenda e na página de agendamento.">
+        <option value="">Não informar</option>
+        {SPORTS.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+        {custom && <option value={form.sport}>{form.sport}</option>}
+      </Select>
       <Input label="Preço por horário (R$)" required type="number" min="0.01" step="0.01" inputMode="decimal" value={form.hourlyRate} onChange={set("hourlyRate")} hint="Valor cobrado por cada horário reservado." />
       <Input label="Duração do horário (min)" required type="number" min="5" max="480" value={form.slotMinutes} onChange={set("slotMinutes")} hint="Ex.: 60 = 1 hora, 90 = 1h30." />
       <Input label="Tempo extra opcional (min)" type="number" min="0" value={form.extraBlockMinutes} onChange={set("extraBlockMinutes")} hint="O cliente pode somar ao horário. Vazio = não oferece." />
@@ -479,6 +494,7 @@ export function CourtsPage() {
                   {!court.active && <Badge tone="warn">Pausada</Badge>}
                 </div>
                 <p className="num mt-1 text-[13px] text-ink-muted">
+                  {court.sport ? `${court.sport} · ` : ""}
                   {formatMoney(court.hourlyRate)} · {court.slotMinutes} min
                 </p>
               </button>

@@ -22,6 +22,7 @@ const createSchema = z.object({
   extraBlockMinutes: z.coerce.number().int().min(0).optional(),
   extraBlockPrice: z.coerce.number().min(0).optional(),
   mensalistaHourlyRate: z.coerce.number().positive().optional(),
+  sport: z.string().trim().max(40).optional(),
 });
 
 const updateSchema = z.object({
@@ -31,6 +32,7 @@ const updateSchema = z.object({
   extraBlockMinutes: z.coerce.number().int().min(0).optional(),
   extraBlockPrice: z.coerce.number().min(0).optional(),
   mensalistaHourlyRate: z.coerce.number().positive().nullable().optional(),
+  sport: z.string().trim().max(40).nullable().optional(),
   active: z.boolean().optional(),
 });
 

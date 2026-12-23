@@ -14,6 +14,7 @@ interface CreateCourtInput {
   extraBlockMinutes?: number;
   extraBlockPrice?: number;
   mensalistaHourlyRate?: number;
+  sport?: string;
 }
 
 interface UpdateCourtInput {
@@ -23,6 +24,7 @@ interface UpdateCourtInput {
   extraBlockMinutes?: number;
   extraBlockPrice?: number;
   mensalistaHourlyRate?: number | null;
+  sport?: string | null;
   active?: boolean;
 }
 
@@ -84,6 +86,7 @@ export const courtService = {
     extraBlockMinutes,
     extraBlockPrice,
     mensalistaHourlyRate,
+    sport,
   }: CreateCourtInput) {
     if (slotMinutes !== undefined) assertValidSlotMinutes(slotMinutes);
 
@@ -96,6 +99,7 @@ export const courtService = {
         extraBlockMinutes: extraBlockMinutes ?? 0,
         extraBlockPrice,
         mensalistaHourlyRate,
+        sport: sport || null,
         hours: {
           create: Array.from({ length: 7 }, (_, weekday) => ({
             weekday,

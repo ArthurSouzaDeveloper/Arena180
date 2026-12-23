@@ -125,6 +125,8 @@ model Court {
   extraBlockMinutes    Int      @default(0) @map("extra_block_minutes")
   extraBlockPrice      Decimal? @map("extra_block_price") @db.Decimal(10, 2)
   mensalistaHourlyRate Decimal? @map("mensalista_hourly_rate") @db.Decimal(10, 2)
+  /// Modalidade: "Futebol society", "Beach tennis", etc. Free text, picked from a list in the panel.
+  sport                String?
   active               Boolean  @default(true)
   archivedAt           DateTime? @map("archived_at")
   createdAt            DateTime @default(now())
@@ -178,6 +180,11 @@ enum PaymentMode {
   INTEGRAL
 }
 
+enum BookingSource {
+  ONLINE
+  BALCAO
+}
+
 model Booking {
   id             String        @id @default(uuid())
   courtId        String        @map("court_id")
@@ -196,6 +203,10 @@ model Booking {
   reminderSentAt DateTime?     @map("reminder_sent_at")
   subscriptionId String?       @map("subscription_id")
   customerId     String?       @map("customer_id")
+  /// ONLINE: the public booking page. BALCAO: created by staff in the panel.
+  source         BookingSource @default(ONLINE)
+  notes          String?
+  createdById    String?       @map("created_by_id")
   createdAt      DateTime      @default(now())
 
   court        Court         @relation(fields: [courtId], references: [id], onDelete: Restrict)

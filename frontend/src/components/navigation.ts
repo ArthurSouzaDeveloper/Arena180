@@ -1,4 +1,4 @@
-import { CalendarCheck, Cog, LayoutGrid, LucideIcon, Package, ReceiptText, SquareDashedBottom, History, Users } from "lucide-react";
+import { CalendarDays, CalendarCheck, Cog, LayoutGrid, LucideIcon, Package, ReceiptText, SquareDashedBottom, History, Users } from "lucide-react";
 import { Permission } from "../types";
 
 export interface NavItem {
@@ -17,7 +17,8 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Operação",
     items: [
       { to: "/", label: "Painel", icon: LayoutGrid, end: true, keywords: "inicio dashboard faturamento" },
-      { to: "/reservas", label: "Reservas", icon: CalendarCheck, keywords: "agenda horarios" },
+      { to: "/agenda", label: "Agenda", icon: CalendarDays, keywords: "dia horarios balcao nova reserva remarcar" },
+      { to: "/reservas", label: "Reservas", icon: CalendarCheck, keywords: "lista historico busca cancelar" },
       { to: "/rachas/nova", label: "Nova racha", icon: ReceiptText, keywords: "comanda conta rateio" },
       { to: "/rachas", label: "Histórico de rachas", icon: History, end: true, keywords: "comandas" },
     ],

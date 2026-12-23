@@ -146,6 +146,25 @@ export interface ReservationRow {
   totalPrice: string;
   status: "CONFIRMADA" | "CANCELADA" | "PENDENTE_PAGAMENTO";
   subscriptionId: string | null;
+  customerId?: string | null;
+  source?: "ONLINE" | "BALCAO";
+  notes?: string | null;
+}
+
+export interface AgendaCourt {
+  id: string;
+  name: string;
+  sport: string | null;
+  slotMinutes: number;
+  hourlyRate: string;
+  hours: { openTime: string; closeTime: string; closed: boolean } | null;
+  blocks: { id: string; startTime: string | null; endTime: string | null; reason: string | null }[];
+}
+
+export interface AgendaDay {
+  date: string;
+  courts: AgendaCourt[];
+  bookings: Omit<ReservationRow, "court">[];
 }
 
 export interface CourtHours {
@@ -172,6 +191,7 @@ export interface Court {
   extraBlockMinutes: number;
   extraBlockPrice: string | null;
   mensalistaHourlyRate: string | null;
+  sport: string | null;
   active: boolean;
   hours: CourtHours[];
   blocks: CourtBlock[];

@@ -1,7 +1,7 @@
 import { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
-import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
+import { addMinutes, brazilTodayIso, overlaps, toBrazilDateTime } from "../../domain/time";
 import { normalizePhone } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
@@ -36,6 +36,9 @@ const BOOKING_ADMIN_SELECT = {
   depositAmount: true,
   paymentMode: true,
   subscriptionId: true,
+  customerId: true,
+  source: true,
+  notes: true,
 } satisfies Prisma.BookingSelect;
 
 async function findQuadraBySlug(slug: string) {
@@ -100,6 +103,75 @@ function searchConditions(q: string): Prisma.BookingWhereInput[] {
 }
 
 
+interface InsertBookingParams {
+  quadraId: string;
+  courtId: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  totalPrice: number;
+  customer: { id?: string; name: string; phone: string };
+  source: "ONLINE" | "BALCAO";
+  notes?: string | null;
+  createdById?: string;
+}
+
+/**
+ * Books a slot. Blocks and overlapping bookings are re-checked inside a
+ * Serializable transaction, so two people can never get the same slot,
+ * whether they book online or at the counter.
+ */
+async function insertBooking(p: InsertBookingParams) {
+  const dateValue = new Date(p.date);
+  await expireStaleHolds(p.courtId, dateValue);
+
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const fullDayBlock = await tx.courtBlock.findFirst({ where: { courtId: p.courtId, date: dateValue, startTime: null } });
+        if (fullDayBlock) {
+          throw new AppError("Quadra indisponível nessa data");
+        }
+        const partialBlocks = await tx.courtBlock.findMany({ where: { courtId: p.courtId, date: dateValue, startTime: { not: null } } });
+        if (partialBlocks.some((b) => overlaps(p.startTime, p.endTime, b.startTime!, b.endTime!))) {
+          throw new AppError("Horário indisponível");
+        }
+        const existing = await tx.booking.findMany({
+          where: { courtId: p.courtId, date: dateValue, status: { in: ACTIVE_BOOKING_STATUSES } },
+        });
+        if (existing.some((b) => overlaps(p.startTime, p.endTime, b.startTime, b.endTime))) {
+          throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
+        }
+
+        const customerId = p.customer.id ?? (await customerService.linkByPhone(tx, p.quadraId, p.customer.name, p.customer.phone));
+
+        return tx.booking.create({
+          data: {
+            courtId: p.courtId,
+            date: dateValue,
+            startTime: p.startTime,
+            endTime: p.endTime,
+            customerName: p.customer.name.trim(),
+            customerPhone: p.customer.phone.trim(),
+            customerId,
+            totalPrice: p.totalPrice,
+            status: "CONFIRMADA",
+            source: p.source,
+            notes: p.notes || null,
+            createdById: p.createdById,
+          },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+      throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
+    }
+    throw err;
+  }
+}
+
 export const bookingService = {
   async listCourts(quadraSlug: string) {
     const quadra = await findQuadraBySlug(quadraSlug);
@@ -109,6 +181,7 @@ export const bookingService = {
       select: {
         id: true,
         name: true,
+        sport: true,
         hourlyRate: true,
         slotMinutes: true,
         extraBlockMinutes: true,
@@ -196,60 +269,17 @@ export const bookingService = {
     }
 
     const totalPrice = Number(court.hourlyRate) + (withExtraBlock ? Number(court.extraBlockPrice ?? 0) : 0);
-    const dateValue = new Date(input.date);
 
-    await expireStaleHolds(courtId, dateValue);
-
-    try {
-      return await prisma.$transaction(
-        async (tx) => {
-          const fullDayBlock = await tx.courtBlock.findFirst({
-            where: { courtId, date: dateValue, startTime: null },
-          });
-          if (fullDayBlock) {
-            throw new AppError("Quadra indisponível nessa data");
-          }
-
-          const partialBlocks = await tx.courtBlock.findMany({
-            where: { courtId, date: dateValue, startTime: { not: null } },
-          });
-          const blockConflict = partialBlocks.some((b) => overlaps(input.startTime, endTime, b.startTime!, b.endTime!));
-          if (blockConflict) {
-            throw new AppError("Horário indisponível");
-          }
-
-          const existing = await tx.booking.findMany({
-            where: { courtId, date: dateValue, status: { in: ACTIVE_BOOKING_STATUSES } },
-          });
-          const conflict = existing.some((b) => overlaps(input.startTime, endTime, b.startTime, b.endTime));
-          if (conflict) {
-            throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
-          }
-
-          const customerId = await customerService.linkByPhone(tx, quadra.id, input.customerName, input.customerPhone);
-
-          return tx.booking.create({
-            data: {
-              courtId,
-              date: dateValue,
-              startTime: input.startTime,
-              endTime,
-              customerName: input.customerName.trim(),
-              customerPhone: input.customerPhone.trim(),
-              customerId,
-              totalPrice,
-              status: "CONFIRMADA",
-            },
-          });
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-    } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
-        throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
-      }
-      throw err;
-    }
+    return insertBooking({
+      quadraId: quadra.id,
+      courtId,
+      date: input.date,
+      startTime: input.startTime,
+      endTime,
+      totalPrice,
+      customer: { name: input.customerName, phone: input.customerPhone },
+      source: "ONLINE",
+    });
   },
 
   async getByToken(quadraSlug: string, bookingId: string, token: string) {
@@ -402,5 +432,173 @@ export const bookingService = {
       );
       return updated;
     });
+  },
+
+  /** Everything the day view needs for one date: open courts, their hours and blocks, and the bookings. */
+  async agenda(quadraId: string, date: string) {
+    const dateValue = new Date(date);
+    const weekday = weekdayOf(date);
+    await prisma.booking.updateMany({
+      where: { court: { quadraId }, date: dateValue, status: "PENDENTE_PAGAMENTO", holdExpiresAt: { lt: new Date() } },
+      data: { status: "CANCELADA" },
+    });
+    const [courts, bookings] = await Promise.all([
+      prisma.court.findMany({
+        where: { quadraId, archivedAt: null, active: true },
+        orderBy: { name: "asc" },
+        select: {
+          id: true,
+          name: true,
+          sport: true,
+          slotMinutes: true,
+          hourlyRate: true,
+          hours: { where: { weekday } },
+          blocks: { where: { date: dateValue } },
+        },
+      }),
+      prisma.booking.findMany({
+        where: { court: { quadraId }, date: dateValue, status: { in: ACTIVE_BOOKING_STATUSES } },
+        select: BOOKING_ADMIN_SELECT,
+        orderBy: { startTime: "asc" },
+      }),
+    ]);
+    return {
+      date,
+      courts: courts.map(({ hours, ...c }) => ({ ...c, hours: hours[0] ?? null })),
+      bookings,
+    };
+  },
+
+  /** A booking made by staff at the counter or by phone. */
+  async adminCreate(
+    actor: Actor,
+    opts: { canSetPrice: boolean },
+    input: {
+      courtId: string;
+      date: string;
+      startTime: string;
+      slots: number;
+      customerId?: string;
+      customerName?: string;
+      customerPhone?: string;
+      price?: number;
+      notes?: string;
+    },
+  ) {
+    const court = await prisma.court.findFirst({ where: { id: input.courtId, quadraId: actor.quadraId, archivedAt: null } });
+    if (!court) throw new NotFoundError("Quadra não encontrada");
+
+    const hours = await prisma.courtHours.findUnique({
+      where: { courtId_weekday: { courtId: court.id, weekday: weekdayOf(input.date) } },
+    });
+    if (!hours || hours.closed) throw new AppError("A quadra está fechada nesse dia");
+
+    const endTime = addMinutes(input.startTime, court.slotMinutes * input.slots);
+    if (input.startTime < hours.openTime || endTime <= input.startTime || endTime > hours.closeTime) {
+      throw new AppError(`Fora do horário de funcionamento (${hours.openTime} às ${hours.closeTime})`);
+    }
+    // Staff may register a game that already started today (walk-ins), never a past day.
+    if (input.date < brazilTodayIso()) throw new AppError("Não dá para reservar em um dia que já passou");
+
+    let customer: { id?: string; name: string; phone: string };
+    if (input.customerId) {
+      const found = await prisma.customer.findFirst({ where: { id: input.customerId, quadraId: actor.quadraId, anonymizedAt: null } });
+      if (!found) throw new NotFoundError("Cliente não encontrado");
+      customer = { id: found.id, name: found.name, phone: found.phone ?? "" };
+    } else {
+      const name = input.customerName?.trim();
+      if (!name || name.length < 2) throw new AppError("Informe o nome do cliente");
+      const phone = normalizePhone(input.customerPhone);
+      if (input.customerPhone && phone.length < 10) throw new AppError("Telefone inválido. Use DDD + número.");
+      if (phone) {
+        customer = { name, phone };
+      } else {
+        // Walk-in without a phone still becomes a customer, so the history isn't lost.
+        const created = await prisma.customer.create({ data: { quadraId: actor.quadraId, name } });
+        customer = { id: created.id, name, phone: "" };
+      }
+    }
+
+    const defaultPrice = Number(court.hourlyRate) * input.slots;
+    const totalPrice = opts.canSetPrice && input.price !== undefined ? input.price : defaultPrice;
+
+    const booking = await insertBooking({
+      quadraId: actor.quadraId,
+      courtId: court.id,
+      date: input.date,
+      startTime: input.startTime,
+      endTime,
+      totalPrice,
+      customer,
+      source: "BALCAO",
+      notes: input.notes,
+      createdById: actor.userId,
+    });
+    await auditService.record(actor, {
+      action: "booking.create",
+      entity: "booking",
+      entityId: booking.id,
+      summary: `Reservou ${court.name} para ${customer.name}, ${input.date.split("-").reverse().join("/")} às ${input.startTime}`,
+    });
+    return booking;
+  },
+
+  /** Moves a booking to another time or court, keeping its length and price. */
+  async reschedule(actor: Actor, bookingId: string, input: { courtId: string; date: string; startTime: string }) {
+    const booking = await prisma.booking.findFirst({
+      where: { id: bookingId, court: { quadraId: actor.quadraId } },
+      include: { court: true },
+    });
+    if (!booking) throw new NotFoundError("Reserva não encontrada");
+    if (booking.status !== "CONFIRMADA") throw new AppError("Só dá para remarcar reservas confirmadas");
+
+    const court = await prisma.court.findFirst({ where: { id: input.courtId, quadraId: actor.quadraId, archivedAt: null, active: true } });
+    if (!court) throw new NotFoundError("Quadra não encontrada");
+
+    const [sh, sm] = booking.startTime.split(":").map(Number);
+    const [eh, em] = booking.endTime.split(":").map(Number);
+    const endTime = addMinutes(input.startTime, eh * 60 + em - (sh * 60 + sm));
+
+    const hours = await prisma.courtHours.findUnique({ where: { courtId_weekday: { courtId: court.id, weekday: weekdayOf(input.date) } } });
+    if (!hours || hours.closed) throw new AppError("A quadra está fechada nesse dia");
+    if (input.startTime < hours.openTime || endTime <= input.startTime || endTime > hours.closeTime) {
+      throw new AppError(`Fora do horário de funcionamento (${hours.openTime} às ${hours.closeTime})`);
+    }
+    if (input.date < brazilTodayIso()) throw new AppError("Não dá para remarcar para um dia que já passou");
+
+    const dateValue = new Date(input.date);
+    try {
+      const updated = await prisma.$transaction(
+        async (tx) => {
+          const blocks = await tx.courtBlock.findMany({ where: { courtId: court.id, date: dateValue } });
+          if (blocks.some((b) => !b.startTime || overlaps(input.startTime, endTime, b.startTime, b.endTime!))) {
+            throw new AppError("A quadra está bloqueada nesse horário");
+          }
+          const existing = await tx.booking.findMany({
+            where: { courtId: court.id, date: dateValue, status: { in: ACTIVE_BOOKING_STATUSES }, id: { not: bookingId } },
+          });
+          const clash = existing.find((b) => overlaps(input.startTime, endTime, b.startTime, b.endTime));
+          if (clash) throw new ConflictError(`Esse horário já é de ${clash.customerName} (${clash.startTime}).`);
+          return tx.booking.update({
+            where: { id: bookingId },
+            data: { courtId: court.id, date: dateValue, startTime: input.startTime, endTime, reminderSentAt: null },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+      const fmt = (d: string) => d.split("-").reverse().join("/");
+      await auditService.record(actor, {
+        action: "booking.reschedule",
+        entity: "booking",
+        entityId: bookingId,
+        summary: `Remarcou ${booking.customerName}: ${booking.court.name} ${fmt(booking.date.toISOString().slice(0, 10))} ${booking.startTime} para ${court.name} ${fmt(input.date)} ${input.startTime}`,
+      });
+      return updated;
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+        throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
+      }
+      throw err;
+    }
   },
 };
