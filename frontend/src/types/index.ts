@@ -458,3 +458,34 @@ export interface FinanceSummary {
   upcomingBills: FinanceEntry[];
   series: { date: string; received: number; expenses: number }[];
 }
+
+export interface ReportOverview {
+  from: string;
+  to: string;
+  occupancy: number;
+  games: number;
+  bookedRevenue: number;
+  barRevenue: number;
+  bySource: { online: number; balcao: number; mensalistas: number };
+  cancellations: number;
+  noShows: number;
+  noShowRate: number;
+  newCustomers: number;
+  courts: { courtId: string; name: string; games: number; revenue: number; occupancy: number }[];
+  heatmap: { weekday: number; hour: number; rate: number }[];
+  topCustomers: { customerId: string; name: string; games: number; total: number }[];
+  topProducts: { name: string; quantity: number; total: number }[];
+}
+
+export type TemplateKey = "lembrete" | "cobranca" | "saudade";
+
+export interface CommunicationOverview {
+  arenaName: string;
+  month: string;
+  tomorrow: string;
+  templates: Record<TemplateKey, string>;
+  defaults: Record<TemplateKey, string>;
+  reminders: { id: string; customerName: string; customerPhone: string; startTime: string; endTime: string; subscriptionId: string | null; courtName: string }[];
+  dues: { subscriptionId: string; customerName: string; customerPhone: string; remaining: number; games: number }[];
+  inactive: { customerId: string; name: string; phone: string; lastGame: string }[];
+}

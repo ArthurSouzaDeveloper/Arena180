@@ -1,4 +1,4 @@
-import { Beer, Repeat, Wallet, CalendarDays, CalendarCheck, Cog, LayoutGrid, LucideIcon, Package, ReceiptText, SquareDashedBottom, History, Users } from "lucide-react";
+import { BarChart3, Beer, MessageCircle, Repeat, Wallet, CalendarDays, CalendarCheck, Cog, LayoutGrid, LucideIcon, Package, ReceiptText, SquareDashedBottom, History, Users } from "lucide-react";
 import { Permission } from "../types";
 
 export interface NavItem {
@@ -27,7 +27,11 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   },
   {
     label: "Gestão",
-    items: [{ to: "/financeiro", label: "Financeiro", icon: Wallet, keywords: "caixa despesas receitas pagamentos a receber saldo contas", permission: "finance.manage" }],
+    items: [
+      { to: "/financeiro", label: "Financeiro", icon: Wallet, keywords: "caixa despesas receitas pagamentos a receber saldo contas", permission: "finance.manage" },
+      { to: "/relatorios", label: "Relatórios", icon: BarChart3, keywords: "ocupacao horarios cheios ranking clientes mais vendidos planilha", permission: "revenue.view" },
+      { to: "/comunicacao", label: "Comunicação", icon: MessageCircle, keywords: "whatsapp lembrete cobranca mensagem sumidos", permission: "customers.manage" },
+    ],
   },
   {
     label: "Cadastros",
