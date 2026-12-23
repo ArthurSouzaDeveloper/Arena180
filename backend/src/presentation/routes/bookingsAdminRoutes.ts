@@ -14,6 +14,8 @@ const listQuerySchema = z.object({
   status: z.enum(["CONFIRMADA", "PENDENTE_PAGAMENTO", "CANCELADA"]).optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
+  q: z.string().trim().min(1).max(80).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
 });
 
 router.get(

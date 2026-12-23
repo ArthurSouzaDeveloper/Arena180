@@ -1,518 +1,537 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Ban, CalendarCheck, Clock, Plus, Repeat, Settings2, SquareDashedBottom, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { Booking, Court, CourtHours, Subscription } from "../types";
+import { errorMessage, formatDate, formatMoney, WEEKDAYS } from "../lib/format";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Card, CardHeader } from "../components/ui/Card";
+import { Checkbox, Input } from "../components/ui/Field";
+import { Button } from "../components/ui/Button";
+import { Badge } from "../components/ui/Badge";
+import { Modal } from "../components/ui/Modal";
+import { Skeleton, SkeletonRows } from "../components/ui/Skeleton";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Alert } from "../components/ui/Alert";
+import { useFeedback } from "../context/FeedbackContext";
 
-const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const WEEKDAY_LABELS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+interface CourtForm {
+  name: string;
+  hourlyRate: string;
+  slotMinutes: string;
+  extraBlockMinutes: string;
+  extraBlockPrice: string;
+  mensalistaHourlyRate: string;
+}
 
-export function CourtsPage() {
-  const [courts, setCourts] = useState<Court[]>([]);
-  const [name, setName] = useState("");
-  const [hourlyRate, setHourlyRate] = useState("");
-  const [slotMinutes, setSlotMinutes] = useState("60");
-  const [extraBlockMinutes, setExtraBlockMinutes] = useState("");
-  const [extraBlockPrice, setExtraBlockPrice] = useState("");
-  const [mensalistaHourlyRate, setMensalistaHourlyRate] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [pageError, setPageError] = useState("");
+const EMPTY_FORM: CourtForm = { name: "", hourlyRate: "", slotMinutes: "60", extraBlockMinutes: "", extraBlockPrice: "", mensalistaHourlyRate: "" };
 
-  function loadCourts() {
-    api.get("/courts").then((res) => setCourts(res.data));
-  }
+function formFromCourt(court: Court): CourtForm {
+  return {
+    name: court.name,
+    hourlyRate: String(Number(court.hourlyRate)),
+    slotMinutes: String(court.slotMinutes),
+    extraBlockMinutes: court.extraBlockMinutes ? String(court.extraBlockMinutes) : "",
+    extraBlockPrice: court.extraBlockPrice ? String(Number(court.extraBlockPrice)) : "",
+    mensalistaHourlyRate: court.mensalistaHourlyRate ? String(Number(court.mensalistaHourlyRate)) : "",
+  };
+}
+
+function payloadFromForm(form: CourtForm) {
+  return {
+    name: form.name.trim(),
+    hourlyRate: Number(form.hourlyRate),
+    slotMinutes: Number(form.slotMinutes),
+    extraBlockMinutes: form.extraBlockMinutes ? Number(form.extraBlockMinutes) : 0,
+    extraBlockPrice: form.extraBlockPrice ? Number(form.extraBlockPrice) : undefined,
+    mensalistaHourlyRate: form.mensalistaHourlyRate ? Number(form.mensalistaHourlyRate) : null,
+  };
+}
+
+function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: CourtForm) => void }) {
+  const set = (key: keyof CourtForm) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...form, [key]: e.target.value });
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Input label="Nome" required value={form.name} onChange={set("name")} placeholder="Society 1" className="sm:col-span-2" />
+      <Input label="Preço por horário (R$)" required type="number" min="0.01" step="0.01" inputMode="decimal" value={form.hourlyRate} onChange={set("hourlyRate")} hint="Valor cobrado por cada horário reservado." />
+      <Input label="Duração do horário (min)" required type="number" min="5" max="480" value={form.slotMinutes} onChange={set("slotMinutes")} hint="Ex.: 60 = 1 hora, 90 = 1h30." />
+      <Input label="Tempo extra opcional (min)" type="number" min="0" value={form.extraBlockMinutes} onChange={set("extraBlockMinutes")} hint="O cliente pode somar ao horário. Vazio = não oferece." />
+      <Input label="Preço do tempo extra (R$)" type="number" min="0" step="0.01" inputMode="decimal" value={form.extraBlockPrice} onChange={set("extraBlockPrice")} />
+      <Input
+        label="Valor por jogo do mensalista (R$)"
+        type="number"
+        min="0"
+        step="0.01"
+        inputMode="decimal"
+        value={form.mensalistaHourlyRate}
+        onChange={set("mensalistaHourlyRate")}
+        hint="Vazio = a quadra não aceita mensalistas."
+        className="sm:col-span-2"
+      />
+    </div>
+  );
+}
+
+function CreateCourtModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (court: Court) => void }) {
+  const { toast } = useFeedback();
+  const [form, setForm] = useState<CourtForm>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    loadCourts();
-  }, []);
+    if (open) {
+      setForm(EMPTY_FORM);
+      setError("");
+    }
+  }, [open]);
 
-  async function handleSubmit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    setSubmitting(true);
+    setSaving(true);
+    setError("");
     try {
-      await api.post("/courts", {
-        name,
-        hourlyRate: Number(hourlyRate),
-        slotMinutes: slotMinutes ? Number(slotMinutes) : undefined,
-        extraBlockMinutes: extraBlockMinutes ? Number(extraBlockMinutes) : undefined,
-        extraBlockPrice: extraBlockPrice ? Number(extraBlockPrice) : undefined,
-        mensalistaHourlyRate: mensalistaHourlyRate ? Number(mensalistaHourlyRate) : undefined,
-      });
-      setName("");
-      setHourlyRate("");
-      setSlotMinutes("60");
-      setExtraBlockMinutes("");
-      setExtraBlockPrice("");
-      setMensalistaHourlyRate("");
-      loadCourts();
+      const payload = payloadFromForm(form);
+      const res = await api.post("/courts", { ...payload, mensalistaHourlyRate: payload.mensalistaHourlyRate ?? undefined });
+      toast(`${form.name} cadastrada. Ela abre das 08h às 23h todos os dias, e você pode mudar em Horários.`);
+      onCreated(res.data);
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível cadastrar a quadra."));
     } finally {
-      setSubmitting(false);
+      setSaving(false);
     }
   }
 
-  async function handleToggleActive(court: Court) {
-    await api.put(`/courts/${court.id}`, { active: !court.active });
-    loadCourts();
-  }
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Nova quadra"
+      description="Você ajusta horários de funcionamento e bloqueios depois de cadastrar."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancelar</Button>
+          <Button variant="primary" type="submit" form="create-court" loading={saving}>
+            Cadastrar quadra
+          </Button>
+        </>
+      }
+    >
+      <form id="create-court" onSubmit={submit} className="space-y-4">
+        {error && <Alert tone="error">{error}</Alert>}
+        <CourtFormFields form={form} onChange={setForm} />
+      </form>
+    </Modal>
+  );
+}
 
-  async function handleDelete(court: Court) {
-    if (!window.confirm(`Excluir a quadra ${court.name}? Se ela já teve reservas, será arquivada e o histórico continua salvo.`)) {
-      return;
-    }
-    setPageError("");
+type Tab = "config" | "horarios" | "bloqueios" | "reservas" | "mensalistas";
+const TABS: { id: Tab; label: string; icon: typeof Settings2 }[] = [
+  { id: "config", label: "Configuração", icon: Settings2 },
+  { id: "horarios", label: "Horários", icon: Clock },
+  { id: "bloqueios", label: "Bloqueios", icon: Ban },
+  { id: "reservas", label: "Próximas reservas", icon: CalendarCheck },
+  { id: "mensalistas", label: "Mensalistas", icon: Repeat },
+];
+
+function ConfigTab({ court, onChanged, onDeleted }: { court: Court; onChanged: () => void; onDeleted: () => void }) {
+  const { toast, confirm } = useFeedback();
+  const [form, setForm] = useState(formFromCourt(court));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => setForm(formFromCourt(court)), [court]);
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setSaving(true);
     try {
-      await api.delete(`/courts/${court.id}`);
-      loadCourts();
-    } catch (err: any) {
-      setPageError(err.response?.data?.message ?? "Não foi possível excluir a quadra.");
+      await api.put(`/courts/${court.id}`, payloadFromForm(form));
+      toast("Quadra atualizada");
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível salvar."), { tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleActive() {
+    try {
+      await api.put(`/courts/${court.id}`, { active: !court.active });
+      toast(court.active ? "Quadra pausada: ela sai da página de agendamento" : "Quadra reaberta para reservas");
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível alterar a quadra."), { tone: "error" });
+    }
+  }
+
+  async function remove() {
+    const ok = await confirm({
+      title: `Excluir ${court.name}?`,
+      description: "Se a quadra já teve reservas, ela é arquivada e todo o histórico continua salvo. Quadras com reservas futuras ou mensalistas ativos não podem ser excluídas.",
+      confirmLabel: "Excluir quadra",
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const res = await api.delete(`/courts/${court.id}`);
+      toast(res.data?.archived ? "Quadra arquivada. O histórico foi mantido." : "Quadra excluída");
+      onDeleted();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível excluir a quadra."), { tone: "error" });
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-5">
+      <CourtFormFields form={form} onChange={setForm} />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={toggleActive}>{court.active ? "Pausar reservas" : "Reabrir reservas"}</Button>
+          <Button variant="danger" onClick={remove} icon={<Trash2 className="h-4 w-4" />}>
+            Excluir
+          </Button>
+        </div>
+        <Button type="submit" variant="primary" loading={saving}>
+          Salvar alterações
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function HoursTab({ court, onChanged }: { court: Court; onChanged: () => void }) {
+  const { toast } = useFeedback();
+  const initial = () =>
+    Array.from({ length: 7 }, (_, weekday) => court.hours.find((h) => h.weekday === weekday) ?? { id: "", weekday, openTime: "08:00", closeTime: "23:00", closed: false });
+  const [hours, setHours] = useState<CourtHours[]>(initial);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => setHours(initial()), [court]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function update(weekday: number, patch: Partial<CourtHours>) {
+    setHours((prev) => prev.map((h) => (h.weekday === weekday ? { ...h, ...patch } : h)));
+  }
+
+  function copyMondayToWeekdays() {
+    const monday = hours[1];
+    setHours((prev) => prev.map((h) => (h.weekday >= 2 && h.weekday <= 5 ? { ...h, openTime: monday.openTime, closeTime: monday.closeTime, closed: monday.closed } : h)));
+  }
+
+  async function save() {
+    setSaving(true);
+    try {
+      await api.put(`/courts/${court.id}/hours`, hours.map(({ weekday, openTime, closeTime, closed }) => ({ weekday, openTime, closeTime, closed })));
+      toast("Horários salvos");
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível salvar os horários."), { tone: "error" });
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-bold">Quadras</h1>
-      {pageError && <p className="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{pageError}</p>}
-
-      <form onSubmit={handleSubmit} className="mb-8 flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4">
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Nome</label>
-          <input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="rounded border border-gray-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Preço por horário</label>
-          <input
-            required
-            type="number"
-            min="0"
-            step="0.01"
-            value={hourlyRate}
-            onChange={(e) => setHourlyRate(e.target.value)}
-            className="w-28 rounded border border-gray-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Duração do horário (min)</label>
-          <input
-            required
-            type="number"
-            min="5"
-            max="480"
-            value={slotMinutes}
-            onChange={(e) => setSlotMinutes(e.target.value)}
-            className="w-28 rounded border border-gray-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Bloco extra (min)</label>
-          <input
-            type="number"
-            min="0"
-            value={extraBlockMinutes}
-            onChange={(e) => setExtraBlockMinutes(e.target.value)}
-            className="w-28 rounded border border-gray-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Preço bloco extra</label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={extraBlockPrice}
-            onChange={(e) => setExtraBlockPrice(e.target.value)}
-            className="w-28 rounded border border-gray-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Valor por jogo do mensalista (opcional)</label>
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={mensalistaHourlyRate}
-            onChange={(e) => setMensalistaHourlyRate(e.target.value)}
-            className="w-28 rounded border border-gray-300 px-3 py-2 text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
-        >
-          Adicionar quadra
-        </button>
-      </form>
-
-      <div className="space-y-6">
-        {courts.map((court) => (
-          <CourtCard
-            key={court.id}
-            court={court}
-            onToggleActive={() => handleToggleActive(court)}
-            onDelete={() => handleDelete(court)}
-            onChanged={loadCourts}
-          />
-        ))}
+      <ul className="divide-y divide-line-soft">
+        {[1, 2, 3, 4, 5, 6, 0].map((weekday) => {
+          const h = hours[weekday];
+          return (
+            <li key={weekday} className="flex flex-wrap items-center gap-3 py-2.5">
+              <span className="w-24 text-sm font-medium text-ink">{WEEKDAYS[weekday]}</span>
+              <Checkbox label="Fechado" checked={h.closed} onChange={(e) => update(weekday, { closed: e.target.checked })} />
+              {!h.closed && (
+                <span className="flex items-center gap-2 text-sm text-ink-muted">
+                  <input type="time" aria-label={`Abre ${WEEKDAYS[weekday]}`} value={h.openTime} onChange={(e) => update(weekday, { openTime: e.target.value })} className="h-9 rounded-lg border border-line-strong bg-surface-raised px-2 text-ink" />
+                  às
+                  <input type="time" aria-label={`Fecha ${WEEKDAYS[weekday]}`} value={h.closeTime} onChange={(e) => update(weekday, { closeTime: e.target.value })} className="h-9 rounded-lg border border-line-strong bg-surface-raised px-2 text-ink" />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-line pt-4">
+        <Button variant="ghost" onClick={copyMondayToWeekdays}>
+          Copiar segunda para terça a sexta
+        </Button>
+        <Button variant="primary" onClick={save} loading={saving}>
+          Salvar horários
+        </Button>
       </div>
     </div>
   );
 }
 
-function CourtCard({
-  court,
-  onToggleActive,
-  onDelete,
-  onChanged,
-}: {
-  court: Court;
-  onToggleActive: () => void;
-  onDelete: () => void;
-  onChanged: () => void;
-}) {
-  const [hours, setHours] = useState<CourtHours[]>(
-    Array.from({ length: 7 }, (_, weekday) => {
-      const existing = court.hours.find((h) => h.weekday === weekday);
-      return existing ?? { id: "", weekday, openTime: "08:00", closeTime: "23:00", closed: false };
-    }),
-  );
-  const [savingHours, setSavingHours] = useState(false);
-  const [slotMinutes, setSlotMinutes] = useState(String(court.slotMinutes));
-  const [savingSlotMinutes, setSavingSlotMinutes] = useState(false);
-  const [blockDate, setBlockDate] = useState("");
-  const [blockStart, setBlockStart] = useState("");
-  const [blockEnd, setBlockEnd] = useState("");
-  const [blockReason, setBlockReason] = useState("");
-  const [blockError, setBlockError] = useState("");
-  const [bookings, setBookings] = useState<Booking[]>([]);
-  const [mensalistaHourlyRate, setMensalistaHourlyRate] = useState(court.mensalistaHourlyRate ?? "");
-  const [savingMensalistaRate, setSavingMensalistaRate] = useState(false);
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
+function BlocksTab({ court, onChanged }: { court: Court; onChanged: () => void }) {
+  const { toast, confirm } = useFeedback();
+  const [date, setDate] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function loadBookings() {
-    api.get(`/courts/${court.id}/bookings`).then((res) => setBookings(res.data));
-  }
-
-  function loadSubscriptions() {
-    api.get(`/courts/${court.id}/subscriptions`).then((res) => setSubscriptions(res.data));
-  }
-
-  useEffect(() => {
-    loadBookings();
-    loadSubscriptions();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [court.id]);
-
-  async function cancelBooking(bookingId: string) {
-    await api.put(`/courts/${court.id}/bookings/${bookingId}/cancel`);
-    loadBookings();
-  }
-
-  async function saveMensalistaRate() {
-    setSavingMensalistaRate(true);
-    try {
-      await api.put(`/courts/${court.id}`, {
-        mensalistaHourlyRate: mensalistaHourlyRate ? Number(mensalistaHourlyRate) : null,
-      });
-      onChanged();
-    } finally {
-      setSavingMensalistaRate(false);
-    }
-  }
-
-  async function cancelSubscription(subscriptionId: string) {
-    await api.put(`/courts/${court.id}/subscriptions/${subscriptionId}/cancel`);
-    loadSubscriptions();
-    loadBookings();
-  }
-
-  function updateHour(weekday: number, patch: Partial<CourtHours>) {
-    setHours((prev) => prev.map((h) => (h.weekday === weekday ? { ...h, ...patch } : h)));
-  }
-
-  async function saveHours() {
-    setSavingHours(true);
-    try {
-      await api.put(`/courts/${court.id}/hours`, hours.map(({ weekday, openTime, closeTime, closed }) => ({
-        weekday,
-        openTime,
-        closeTime,
-        closed,
-      })));
-    } finally {
-      setSavingHours(false);
-    }
-  }
-
-  async function saveSlotMinutes() {
-    setSavingSlotMinutes(true);
-    try {
-      await api.put(`/courts/${court.id}`, { slotMinutes: Number(slotMinutes) });
-      onChanged();
-    } finally {
-      setSavingSlotMinutes(false);
-    }
-  }
-
-  async function addBlock(event: FormEvent) {
+  async function add(event: FormEvent) {
     event.preventDefault();
-    setBlockError("");
+    setError("");
+    setSaving(true);
     try {
-      await api.post(`/courts/${court.id}/blocks`, {
-        date: blockDate,
-        startTime: blockStart || undefined,
-        endTime: blockEnd || undefined,
-        reason: blockReason || undefined,
-      });
-    } catch (err: any) {
-      setBlockError(err.response?.data?.message ?? "Não foi possível criar o bloqueio.");
-      return;
+      await api.post(`/courts/${court.id}/blocks`, { date, startTime: start || undefined, endTime: end || undefined, reason: reason || undefined });
+      toast("Bloqueio criado");
+      setDate("");
+      setStart("");
+      setEnd("");
+      setReason("");
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível criar o bloqueio."));
+    } finally {
+      setSaving(false);
     }
-    setBlockDate("");
-    setBlockStart("");
-    setBlockEnd("");
-    setBlockReason("");
-    onChanged();
   }
 
-  async function removeBlock(blockId: string) {
+  async function remove(blockId: string) {
+    const ok = await confirm({ title: "Remover bloqueio?", description: "O horário volta a aparecer para reserva.", confirmLabel: "Remover" });
+    if (!ok) return;
     await api.delete(`/courts/${court.id}/blocks/${blockId}`);
+    toast("Bloqueio removido");
     onChanged();
   }
 
   return (
-    <div className="rounded-lg border bg-white p-4">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-semibold">{court.name}</p>
-          <p className="text-sm text-gray-500">
-            {currencyFormatter.format(Number(court.hourlyRate))} por horário de {court.slotMinutes} min
-            {court.extraBlockMinutes > 0 && court.extraBlockPrice
-              ? ` · bloco extra de ${court.extraBlockMinutes} min por ${currencyFormatter.format(Number(court.extraBlockPrice))}`
-              : ""}
-          </p>
-        </div>
-        <div className="flex gap-2 text-sm">
-          <button onClick={onToggleActive} className="rounded bg-gray-100 px-3 py-1 hover:bg-gray-200">
-            {court.active ? "Desativar" : "Ativar"}
-          </button>
-          <button onClick={onDelete} className="rounded bg-red-50 px-3 py-1 text-red-600 hover:bg-red-100">
-            Excluir
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <p className="mb-2 text-sm font-medium text-gray-700">Duração padrão do horário oferecido ao cliente</p>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <input
-            type="number"
-            min="5"
-            max="480"
-            value={slotMinutes}
-            onChange={(e) => setSlotMinutes(e.target.value)}
-            className="w-24 rounded border border-gray-300 px-2 py-1"
-          />
-          <span className="text-gray-500">minutos (ex: 65 = 1h05)</span>
-          <button
-            onClick={saveSlotMinutes}
-            disabled={savingSlotMinutes}
-            className="rounded bg-gray-100 px-3 py-1.5 font-semibold hover:bg-gray-200 disabled:opacity-50"
-          >
-            Salvar duração
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <p className="mb-2 text-sm font-medium text-gray-700">Valor por jogo do mensalista (deixe vazio para desativar)</p>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <input
-            type="number"
-            min="0"
-            step="0.01"
-            value={mensalistaHourlyRate}
-            onChange={(e) => setMensalistaHourlyRate(e.target.value)}
-            className="w-28 rounded border border-gray-300 px-2 py-1"
-          />
-          <button
-            onClick={saveMensalistaRate}
-            disabled={savingMensalistaRate}
-            className="rounded bg-gray-100 px-3 py-1.5 font-semibold hover:bg-gray-200 disabled:opacity-50"
-          >
-            Salvar valor mensalista
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-4">
-        <p className="mb-2 text-sm font-medium text-gray-700">Horário de funcionamento por dia</p>
-        <div className="space-y-2">
-          {hours.map((h) => (
-            <div key={h.weekday} className="flex flex-wrap items-center gap-2 text-sm">
-              <span className="w-20">{WEEKDAY_LABELS[h.weekday]}</span>
-              <label className="flex items-center gap-1 text-xs text-gray-500">
-                <input
-                  type="checkbox"
-                  checked={h.closed}
-                  onChange={(e) => updateHour(h.weekday, { closed: e.target.checked })}
-                />
-                Fechado
-              </label>
-              {!h.closed && (
-                <>
-                  <input
-                    type="time"
-                    value={h.openTime}
-                    onChange={(e) => updateHour(h.weekday, { openTime: e.target.value })}
-                    className="rounded border border-gray-300 px-2 py-1"
-                  />
-                  <span>às</span>
-                  <input
-                    type="time"
-                    value={h.closeTime}
-                    onChange={(e) => updateHour(h.weekday, { closeTime: e.target.value })}
-                    className="rounded border border-gray-300 px-2 py-1"
-                  />
-                </>
-              )}
-            </div>
-          ))}
-        </div>
-        <button
-          onClick={saveHours}
-          disabled={savingHours}
-          className="mt-3 rounded bg-primary-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
-        >
-          Salvar horários
-        </button>
-      </div>
-
-      <div>
-        <p className="mb-2 text-sm font-medium text-gray-700">Bloqueios pontuais (feriados, manutenção)</p>
-        <form onSubmit={addBlock} className="mb-3 flex flex-wrap items-end gap-2 text-sm">
-          <div>
-            <label className="mb-1 block text-xs text-gray-500">Data</label>
-            <input
-              required
-              type="date"
-              value={blockDate}
-              onChange={(e) => setBlockDate(e.target.value)}
-              className="rounded border border-gray-300 px-2 py-1"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-gray-500">Início (opcional)</label>
-            <input
-              type="time"
-              value={blockStart}
-              onChange={(e) => setBlockStart(e.target.value)}
-              className="rounded border border-gray-300 px-2 py-1"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-gray-500">Fim (opcional)</label>
-            <input
-              type="time"
-              value={blockEnd}
-              onChange={(e) => setBlockEnd(e.target.value)}
-              className="rounded border border-gray-300 px-2 py-1"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-gray-500">Motivo</label>
-            <input
-              value={blockReason}
-              onChange={(e) => setBlockReason(e.target.value)}
-              placeholder="Feriado, manutenção..."
-              className="rounded border border-gray-300 px-2 py-1"
-            />
-          </div>
-          <button type="submit" className="rounded bg-gray-100 px-3 py-1.5 font-semibold hover:bg-gray-200">
-            Bloquear
-          </button>
-        </form>
-        {blockError && <p className="mb-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{blockError}</p>}
-        <ul className="space-y-1 text-sm">
-          {court.blocks.length === 0 && <li className="text-gray-400">Nenhum bloqueio futuro.</li>}
+    <div className="space-y-5">
+      <form onSubmit={add} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_0.8fr_0.8fr_1.4fr_auto] lg:items-end">
+        <Input label="Data" type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+        <Input label="Das" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+        <Input label="Até" type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+        <Input label="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Feriado, manutenção..." />
+        <Button type="submit" variant="primary" loading={saving}>
+          Bloquear
+        </Button>
+      </form>
+      <p className="text-xs text-ink-muted">Deixe "Das" e "Até" vazios para bloquear o dia inteiro. Horários com reserva não podem ser bloqueados.</p>
+      {error && <Alert tone="error">{error}</Alert>}
+      {court.blocks.length === 0 ? (
+        <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhum bloqueio daqui para frente.</p>
+      ) : (
+        <ul className="divide-y divide-line-soft rounded-lg border border-line">
           {court.blocks.map((block) => (
-            <li key={block.id} className="flex items-center justify-between rounded bg-gray-50 px-2 py-1">
+            <li key={block.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
               <span>
-                {new Date(`${block.date.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")}
-                {block.startTime && block.endTime ? ` · ${block.startTime}–${block.endTime}` : " · dia inteiro"}
-                {block.reason ? ` · ${block.reason}` : ""}
+                <span className="font-medium text-ink">{formatDate(block.date, { weekday: "short", day: "2-digit", month: "2-digit" })}</span>
+                <span className="text-ink-muted">
+                  {block.startTime && block.endTime ? ` · ${block.startTime}–${block.endTime}` : " · dia inteiro"}
+                  {block.reason ? ` · ${block.reason}` : ""}
+                </span>
               </span>
-              <button onClick={() => removeBlock(block.id)} className="text-xs text-red-600 hover:underline">
+              <Button size="sm" variant="ghost" onClick={() => remove(block.id)}>
                 Remover
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
-      </div>
+      )}
+    </div>
+  );
+}
 
-      <div className="mt-4 border-t pt-4">
-        <p className="mb-2 text-sm font-medium text-gray-700">Próximas reservas</p>
-        <ul className="space-y-1 text-sm">
-          {bookings.length === 0 && <li className="text-gray-400">Nenhuma reserva confirmada.</li>}
-          {bookings.map((booking) => (
-            <li key={booking.id} className="flex items-center justify-between rounded bg-gray-50 px-2 py-1">
-              <span>
-                {new Date(`${booking.date.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")} ·{" "}
-                {booking.startTime}–{booking.endTime} · {booking.customerName} ({booking.customerPhone})
-                {booking.status === "PENDENTE_PAGAMENTO" && (
-                  <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                    Pendente pagamento
-                  </span>
-                )}
-                {booking.status === "CONFIRMADA" && booking.paymentMode === "DEPOSITO" && (
-                  <span className="ml-2 rounded bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
-                    Sinal pago · falta {currencyFormatter.format(Number(booking.totalPrice) - Number(booking.depositAmount ?? 0))}{" "}
-                    presencial
-                  </span>
-                )}
-                {booking.status === "CONFIRMADA" && booking.paymentMode === "INTEGRAL" && (
-                  <span className="ml-2 rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                    Pago integralmente
-                  </span>
-                )}
-              </span>
-              <button onClick={() => cancelBooking(booking.id)} className="text-xs text-red-600 hover:underline">
-                Cancelar
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+function BookingsTab({ court }: { court: Court }) {
+  const { toast, confirm } = useFeedback();
+  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const load = () => {
+    api.get(`/courts/${court.id}/bookings`).then((res) => setBookings(res.data));
+  };
+  useEffect(load, [court.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-      <div className="mt-4 border-t pt-4">
-        <p className="mb-2 text-sm font-medium text-gray-700">Mensalistas</p>
-        <ul className="space-y-1 text-sm">
-          {subscriptions.length === 0 && <li className="text-gray-400">Nenhum mensalista ativo.</li>}
-          {subscriptions.map((subscription) => (
-            <li key={subscription.id} className="flex items-center justify-between rounded bg-gray-50 px-2 py-1">
-              <span>
-                {WEEKDAY_LABELS[subscription.weekday]} · {subscription.startTime}–{subscription.endTime} ·{" "}
-                {subscription.customerName} ({subscription.customerPhone})
-                {subscription.status === "AGUARDANDO_PAGAMENTO" && (
-                  <span className="ml-2 rounded bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
-                    Aguardando pagamento do sinal
-                  </span>
-                )}
-                {subscription.status === "ATIVA" && (
-                  <span className="ml-2 rounded bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
-                    Ativo
-                  </span>
-                )}
-              </span>
-              <button onClick={() => cancelSubscription(subscription.id)} className="text-xs text-red-600 hover:underline">
-                Cancelar
+  async function cancel(booking: Booking) {
+    const ok = await confirm({
+      title: "Cancelar esta reserva?",
+      description: `${booking.customerName} · ${formatDate(booking.date)} às ${booking.startTime}.`,
+      confirmLabel: "Cancelar reserva",
+      danger: true,
+    });
+    if (!ok) return;
+    await api.put(`/courts/${court.id}/bookings/${booking.id}/cancel`);
+    toast("Reserva cancelada");
+    load();
+  }
+
+  if (bookings === null) return <SkeletonRows rows={3} />;
+  if (bookings.length === 0) return <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhuma reserva daqui para frente.</p>;
+  return (
+    <ul className="divide-y divide-line-soft rounded-lg border border-line">
+      {bookings.map((b) => (
+        <li key={b.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+          <span className="num w-40 font-medium text-ink">
+            {formatDate(b.date, { weekday: "short", day: "2-digit", month: "2-digit" })} · {b.startTime}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-ink">{b.customerName}</span>
+            <span className="text-xs text-ink-muted">{b.customerPhone}</span>
+          </span>
+          <span className="num text-ink-soft">{formatMoney(b.totalPrice)}</span>
+          <Button size="sm" variant="danger" onClick={() => cancel(b)}>
+            Cancelar
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SubscriptionsTab({ court }: { court: Court }) {
+  const { toast, confirm } = useFeedback();
+  const [subs, setSubs] = useState<Subscription[] | null>(null);
+  const load = () => {
+    api.get(`/courts/${court.id}/subscriptions`).then((res) => setSubs(res.data));
+  };
+  useEffect(load, [court.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function cancel(sub: Subscription) {
+    const ok = await confirm({
+      title: `Cancelar o horário fixo de ${sub.customerName}?`,
+      description: "Os jogos futuros dele são cancelados e os horários voltam a ficar livres.",
+      confirmLabel: "Cancelar horário fixo",
+      danger: true,
+    });
+    if (!ok) return;
+    await api.put(`/courts/${court.id}/subscriptions/${sub.id}/cancel`);
+    toast("Horário fixo cancelado");
+    load();
+  }
+
+  if (!court.mensalistaHourlyRate) {
+    return <Alert tone="info">Esta quadra não aceita mensalistas. Defina o valor por jogo em Configuração para liberar.</Alert>;
+  }
+  if (subs === null) return <SkeletonRows rows={2} />;
+  if (subs.length === 0) return <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhum mensalista ativo. O cliente pede o horário fixo pela página de agendamento.</p>;
+  return (
+    <ul className="divide-y divide-line-soft rounded-lg border border-line">
+      {subs.map((s) => (
+        <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+          <span className="w-40 font-medium text-ink">
+            {WEEKDAYS[s.weekday]} · {s.startTime}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-ink">{s.customerName}</span>
+            <span className="text-xs text-ink-muted">{s.customerPhone}</span>
+          </span>
+          <Badge tone="mens">Mensalista</Badge>
+          <Button size="sm" variant="danger" onClick={() => cancel(s)}>
+            Cancelar
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function CourtsPage() {
+  const [courts, setCourts] = useState<Court[] | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("config");
+  const [creating, setCreating] = useState(false);
+
+  function loadCourts(selectId?: string) {
+    api.get<Court[]>("/courts").then((res) => {
+      setCourts(res.data);
+      setSelectedId((current) => selectId ?? (res.data.some((c) => c.id === current) ? current : res.data[0]?.id ?? null));
+    });
+  }
+
+  useEffect(() => loadCourts(), []);
+
+  const selected = courts?.find((c) => c.id === selectedId) ?? null;
+  const newButton = (
+    <Button variant="primary" onClick={() => setCreating(true)} icon={<Plus className="h-4 w-4" />}>
+      Nova quadra
+    </Button>
+  );
+
+  return (
+    <div>
+      <PageHeader title="Quadras" description="Preços, horários de funcionamento, bloqueios e mensalistas de cada quadra." actions={newButton} />
+
+      {courts === null ? (
+        <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
+          <Skeleton className="h-40" />
+          <Skeleton className="h-80" />
+        </div>
+      ) : courts.length === 0 ? (
+        <EmptyState
+          icon={<SquareDashedBottom className="h-5 w-5" />}
+          title="Cadastre sua primeira quadra"
+          description="Com a quadra cadastrada, ela já aparece na página de agendamento para seus clientes."
+          action={newButton}
+        />
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-[280px_1fr]">
+          <nav aria-label="Quadras" className="flex gap-2 overflow-x-auto no-scrollbar lg:flex-col lg:overflow-visible">
+            {courts.map((court) => (
+              <button
+                key={court.id}
+                onClick={() => setSelectedId(court.id)}
+                aria-current={court.id === selectedId ? "true" : undefined}
+                className={`min-w-[200px] rounded-xl border p-4 text-left transition-colors lg:min-w-0 ${
+                  court.id === selectedId ? "border-brand bg-brand-soft" : "border-line bg-surface-raised hover:border-line-strong"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-semibold text-ink">{court.name}</span>
+                  {!court.active && <Badge tone="warn">Pausada</Badge>}
+                </div>
+                <p className="num mt-1 text-[13px] text-ink-muted">
+                  {formatMoney(court.hourlyRate)} · {court.slotMinutes} min
+                </p>
               </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+            ))}
+          </nav>
+
+          {selected && (
+            <Card className="min-w-0 p-0">
+              <div className="border-b border-line px-5 pt-5">
+                <CardHeader
+                  title={selected.name}
+                  description={`${formatMoney(selected.hourlyRate)} por horário de ${selected.slotMinutes} min${
+                    selected.mensalistaHourlyRate ? ` · mensalista ${formatMoney(selected.mensalistaHourlyRate)} por jogo` : ""
+                  }`}
+                />
+                <div role="tablist" className="-mb-px flex gap-1 overflow-x-auto no-scrollbar">
+                  {TABS.map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={tab === id}
+                      onClick={() => setTab(id)}
+                      className={`flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold ${
+                        tab === id ? "border-brand text-ink" : "border-transparent text-ink-muted hover:text-ink"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" aria-hidden />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="p-5" role="tabpanel">
+                {tab === "config" && <ConfigTab court={selected} onChanged={() => loadCourts()} onDeleted={() => loadCourts()} />}
+                {tab === "horarios" && <HoursTab court={selected} onChanged={() => loadCourts()} />}
+                {tab === "bloqueios" && <BlocksTab court={selected} onChanged={() => loadCourts()} />}
+                {tab === "reservas" && <BookingsTab court={selected} />}
+                {tab === "mensalistas" && <SubscriptionsTab court={selected} />}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      <CreateCourtModal
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(court) => {
+          setCreating(false);
+          setTab("config");
+          loadCourts(court.id);
+        }}
+      />
     </div>
   );
 }

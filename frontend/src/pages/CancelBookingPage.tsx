@@ -1,16 +1,21 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Check } from "lucide-react";
 import { api } from "../lib/api";
 import { BookingWithCourt } from "../types";
-import "../styles/publicBooking.css";
-
-const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+import { errorMessage } from "../lib/format";
+import { usePublicArena } from "../lib/useArena";
+import { PublicShell } from "../components/PublicShell";
+import { PublicBookingCard } from "../components/PublicBookingCard";
+import { Button } from "../components/ui/Button";
+import { Alert } from "../components/ui/Alert";
+import { Skeleton } from "../components/ui/Skeleton";
 
 export function CancelBookingPage() {
   const { slug, bookingId } = useParams<{ slug: string; bookingId: string }>();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
-
+  const { arenaName } = usePublicArena(slug);
   const [booking, setBooking] = useState<BookingWithCourt | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +31,7 @@ export function CancelBookingPage() {
     api
       .get(`/booking/${slug}/bookings/${bookingId}`, { params: { token } })
       .then((res) => setBooking(res.data))
-      .catch((err) => setError(err.response?.data?.message ?? "Reserva não encontrada."))
+      .catch((err) => setError(errorMessage(err, "Reserva não encontrada.")))
       .finally(() => setLoading(false));
   }, [slug, bookingId, token]);
 
@@ -37,72 +42,56 @@ export function CancelBookingPage() {
     try {
       await api.post(`/booking/${slug}/bookings/${bookingId}/cancel`, { token });
       setCancelled(true);
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? "Não foi possível cancelar a reserva.");
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível cancelar a reserva."));
     } finally {
       setCancelling(false);
     }
   }
 
   return (
-    <div className="pb-page">
-      <div className="pb-wrap">
-        <header className="pb-header">
-          <p className="pb-eyebrow">Reserva</p>
-          <h1 className="pb-title">Cancelar reserva</h1>
-          <div className="pb-rule" />
-        </header>
-
-        {loading && <p className="pb-loading">Carregando...</p>}
-
-        {!loading && error && !booking && <p className="pb-error">{error}</p>}
-
-        {!loading && booking && !cancelled && (
-          <div className="pb-card">
-            <p className="pb-card-title">{booking.court.name}</p>
-            <p className="pb-card-meta">
-              {new Date(`${booking.date.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")} · {booking.startTime}–
-              {booking.endTime}
-            </p>
-            <p className="pb-card-meta">
-              Total: <strong>{currencyFormatter.format(Number(booking.totalPrice))}</strong>
-            </p>
-            <span
-              className={`pb-status-pill ${
-                booking.status === "CONFIRMADA" ? "pb-status-confirmed" : "pb-status-cancelled"
-              }`}
-            >
-              {booking.status === "CONFIRMADA"
-                ? "Confirmada"
-                : booking.status === "PENDENTE_PAGAMENTO"
-                  ? "Pendente pagamento"
-                  : "Cancelada"}
-            </span>
-
-            <div className="pb-card-divider" />
-
-            {booking.status !== "CONFIRMADA" ? (
-              <p className="pb-note-muted">Essa reserva já está cancelada.</p>
-            ) : booking.cancellable ? (
-              <>
-                {error && <p className="pb-error">{error}</p>}
-                <button onClick={handleCancel} disabled={cancelling} className="pb-cta-danger">
-                  {cancelling ? "Cancelando..." : "Confirmar cancelamento"}
-                </button>
-              </>
-            ) : (
-              <p className="pb-alert pb-alert-warn">
-                O cancelamento só pode ser feito até {booking.cancelMinHoursBefore}h antes do horário reservado. Entre
-                em contato diretamente com a quadra se precisar cancelar agora.
-              </p>
-            )}
-          </div>
-        )}
-
-        {cancelled && (
-          <div className="pb-success-card">Reserva cancelada com sucesso. O horário já está disponível para outras pessoas.</div>
-        )}
-      </div>
-    </div>
+    <PublicShell arenaName={arenaName} subtitle="Cancelar reserva" backTo={`/agendar/${slug}`}>
+      {loading ? (
+        <Skeleton className="h-32" />
+      ) : cancelled ? (
+        <div className="text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ok-soft text-ok">
+            <Check className="h-7 w-7" />
+          </span>
+          <h1 className="mt-4 text-xl font-bold">Reserva cancelada</h1>
+          <p className="mt-1 text-sm text-ink-muted">O horário já está livre para outras pessoas.</p>
+          <Link to={`/agendar/${slug}`} className="mt-6 inline-block">
+            <Button variant="primary">Reservar outro horário</Button>
+          </Link>
+        </div>
+      ) : !booking ? (
+        <Alert tone="error">{error}</Alert>
+      ) : (
+        <div className="space-y-4">
+          <h1 className="text-xl font-bold">Cancelar esta reserva?</h1>
+          <PublicBookingCard
+            courtName={booking.court.name}
+            date={booking.date}
+            startTime={booking.startTime}
+            endTime={booking.endTime}
+            totalPrice={booking.totalPrice}
+            status={booking.status}
+          />
+          {error && <Alert tone="error">{error}</Alert>}
+          {booking.status !== "CONFIRMADA" ? (
+            <Alert tone="info">Esta reserva já está cancelada.</Alert>
+          ) : booking.cancellable ? (
+            <Button variant="danger" loading={cancelling} onClick={handleCancel} className="h-12 w-full">
+              Sim, cancelar reserva
+            </Button>
+          ) : (
+            <Alert tone="warn">
+              O cancelamento pelo link vale até {booking.cancelMinHoursBefore} horas antes do jogo. Para cancelar agora, fale
+              direto com a arena.
+            </Alert>
+          )}
+        </div>
+      )}
+    </PublicShell>
   );
 }

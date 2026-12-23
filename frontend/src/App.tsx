@@ -14,6 +14,7 @@ import { CancelBookingPage } from "./pages/CancelBookingPage";
 import { CancelSubscriptionPage } from "./pages/CancelSubscriptionPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { SuperadminPage } from "./pages/SuperadminPage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 export default function App() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
           <Route path="/reservas" element={<ReservationsPage />} />
           <Route path="/rachas/nova" element={<NewRachaPage />} />
           <Route path="/rachas" element={<RachaHistoryPage />} />
+          <Route path="/configuracoes" element={<SettingsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

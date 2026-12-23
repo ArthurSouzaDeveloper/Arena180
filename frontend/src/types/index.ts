@@ -47,11 +47,33 @@ export interface Racha {
   items: RachaItem[];
 }
 
+export interface RevenueBreakdown {
+  total: number;
+  bookings: number;
+  bookingsCount: number;
+  rachas: number;
+}
+
 export interface DashboardSummary {
   revenueToday: number;
   revenueWeek: number;
   revenueMonth: number;
+  breakdown: { today: RevenueBreakdown; week: RevenueBreakdown; month: RevenueBreakdown };
   totalRachas: number;
+}
+
+export interface ReservationRow {
+  id: string;
+  courtId: string;
+  court: { name: string };
+  date: string;
+  startTime: string;
+  endTime: string;
+  customerName: string;
+  customerPhone: string;
+  totalPrice: string;
+  status: "CONFIRMADA" | "CANCELADA" | "PENDENTE_PAGAMENTO";
+  subscriptionId: string | null;
 }
 
 export interface CourtHours {

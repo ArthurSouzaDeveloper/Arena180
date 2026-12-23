@@ -1,11 +1,12 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { FullPageLoader } from "./FullPageLoader";
 
 export function SuperadminRoute() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <div className="flex h-screen items-center justify-center text-gray-500">Carregando...</div>;
+    return <FullPageLoader />;
   }
 
   if (!user) {

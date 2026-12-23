@@ -32,6 +32,7 @@ const BOOKING_ADMIN_SELECT = {
   status: true,
   depositAmount: true,
   paymentMode: true,
+  subscriptionId: true,
 } satisfies Prisma.BookingSelect;
 
 async function findQuadraBySlug(slug: string) {
@@ -85,6 +86,14 @@ async function expireStaleHolds(courtId: string, dateValue?: Date) {
     },
     data: { status: "CANCELADA" },
   });
+}
+
+/** Matches a free-text search against the customer's name or phone digits. */
+function searchConditions(q: string): Prisma.BookingWhereInput[] {
+  const conditions: Prisma.BookingWhereInput[] = [{ customerName: { contains: q.trim(), mode: "insensitive" } }];
+  const digits = normalizePhone(q);
+  if (digits.length >= 3) conditions.push({ customerPhone: { contains: digits } });
+  return conditions;
 }
 
 function normalizePhone(phone: string) {
@@ -327,7 +336,7 @@ export const bookingService = {
 
   async listAllForQuadra(
     quadraId: string,
-    filters: { courtId?: string; status?: BookingStatus; dateFrom?: string; dateTo?: string },
+    filters: { courtId?: string; status?: BookingStatus; dateFrom?: string; dateTo?: string; q?: string; limit?: number },
   ) {
     await prisma.booking.updateMany({
       where: {
@@ -351,9 +360,11 @@ export const bookingService = {
               },
             }
           : {}),
+        ...(filters.q ? { OR: searchConditions(filters.q) } : {}),
       },
       select: { ...BOOKING_ADMIN_SELECT, court: { select: { name: true } } },
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
+      ...(filters.limit ? { take: filters.limit } : {}),
     });
   },
 

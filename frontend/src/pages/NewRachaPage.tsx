@@ -1,20 +1,21 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Minus, Plus, Package } from "lucide-react";
 import { api } from "../lib/api";
 import { Product } from "../types";
-
-const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-
-interface ConsumptionLine {
-  productId: string;
-  name: string;
-  unitPrice: number;
-  quantity: number;
-}
+import { errorMessage, formatMoney } from "../lib/format";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Card, CardHeader } from "../components/ui/Card";
+import { Input } from "../components/ui/Field";
+import { Button } from "../components/ui/Button";
+import { EmptyState } from "../components/ui/EmptyState";
+import { Skeleton } from "../components/ui/Skeleton";
+import { useFeedback } from "../context/FeedbackContext";
 
 export function NewRachaPage() {
   const navigate = useNavigate();
-  const [products, setProducts] = useState<Product[]>([]);
+  const { toast } = useFeedback();
+  const [products, setProducts] = useState<Product[] | null>(null);
   const [courtValue, setCourtValue] = useState("");
   const [playersCount, setPlayersCount] = useState("");
   const [quantities, setQuantities] = useState<Record<string, number>>({});
@@ -24,16 +25,11 @@ export function NewRachaPage() {
     api.get("/products").then((res) => setProducts(res.data));
   }, []);
 
-  const lines: ConsumptionLine[] = useMemo(
+  const lines = useMemo(
     () =>
-      products
+      (products ?? [])
         .filter((product) => (quantities[product.id] ?? 0) > 0)
-        .map((product) => ({
-          productId: product.id,
-          name: product.name,
-          unitPrice: Number(product.price),
-          quantity: quantities[product.id],
-        })),
+        .map((product) => ({ productId: product.id, name: product.name, unitPrice: Number(product.price), quantity: quantities[product.id] })),
     [products, quantities],
   );
 
@@ -51,12 +47,11 @@ export function NewRachaPage() {
     event.preventDefault();
     setSubmitting(true);
     try {
-      await api.post("/rachas", {
-        courtValue: courtValueNumber,
-        playersCount: playersCountNumber,
-        items: lines,
-      });
+      await api.post("/rachas", { courtValue: courtValueNumber, playersCount: playersCountNumber, items: lines });
+      toast(`Racha fechada: ${formatMoney(valuePerHead)} por jogador`);
       navigate("/rachas");
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível fechar a racha."), { tone: "error" });
     } finally {
       setSubmitting(false);
     }
@@ -64,88 +59,100 @@ export function NewRachaPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-xl font-bold">Calculadora de racha</h1>
+      <PageHeader title="Nova racha" description="Some a quadra e o consumo do grupo e veja quanto cada jogador paga." />
 
-      <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-white p-4">
-            <label className="mb-1 block text-sm font-medium text-gray-700">Valor da quadra</label>
-            <input
-              required
-              type="number"
-              min="0"
-              step="0.01"
-              value={courtValue}
-              onChange={(e) => setCourtValue(e.target.value)}
-              className="mb-4 w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            />
-            <label className="mb-1 block text-sm font-medium text-gray-700">Número de jogadores</label>
-            <input
-              required
-              type="number"
-              min="1"
-              step="1"
-              value={playersCount}
-              onChange={(e) => setPlayersCount(e.target.value)}
-              className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-            />
-          </div>
-
-          <div className="rounded-lg border bg-white p-4">
-            <p className="mb-3 text-sm font-medium text-gray-700">Consumo do grupo</p>
-            <div className="space-y-2">
-              {products.map((product) => (
-                <div key={product.id} className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm">{product.name}</p>
-                    <p className="text-xs text-gray-500">{currencyFormatter.format(Number(product.price))}</p>
-                  </div>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={quantities[product.id] ?? 0}
-                    onChange={(e) => setQuantity(product.id, Number(e.target.value))}
-                    className="w-20 rounded border border-gray-300 px-2 py-1 text-sm"
-                  />
-                </div>
-              ))}
-              {products.length === 0 && (
-                <p className="text-sm text-gray-400">Cadastre produtos para lançar consumo.</p>
-              )}
+      <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader title="Jogo" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input label="Valor da quadra (R$)" required type="number" min="0" step="0.01" inputMode="decimal" value={courtValue} onChange={(e) => setCourtValue(e.target.value)} />
+              <Input label="Número de jogadores" required type="number" min="1" step="1" inputMode="numeric" value={playersCount} onChange={(e) => setPlayersCount(e.target.value)} />
             </div>
-          </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Consumo do grupo" description="Toque em + para cada item consumido." />
+            {products === null ? (
+              <div className="space-y-2">
+                <Skeleton className="h-12" />
+                <Skeleton className="h-12" />
+              </div>
+            ) : products.length === 0 ? (
+              <EmptyState
+                icon={<Package className="h-5 w-5" />}
+                title="Nenhum produto cadastrado"
+                description="Sem produtos, a racha divide só o valor da quadra."
+                action={
+                  <Link to="/produtos">
+                    <Button size="sm">Cadastrar produtos</Button>
+                  </Link>
+                }
+              />
+            ) : (
+              <ul className="divide-y divide-line-soft">
+                {products.map((product) => {
+                  const qty = quantities[product.id] ?? 0;
+                  return (
+                    <li key={product.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-ink">{product.name}</p>
+                        <p className="num text-xs text-ink-muted">{formatMoney(product.price)}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(product.id, qty - 1)}
+                          disabled={qty === 0}
+                          aria-label={`Menos ${product.name}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-ink-soft disabled:opacity-40"
+                        >
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="num w-8 text-center text-sm font-semibold" aria-live="polite">
+                          {qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setQuantity(product.id, qty + 1)}
+                          aria-label={`Mais ${product.name}`}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line-strong text-ink-soft hover:bg-surface-sunken"
+                        >
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
         </div>
 
-        <div className="h-fit rounded-lg border bg-white p-4">
-          <h2 className="mb-3 font-semibold">Resumo</h2>
-          <div className="space-y-1 text-sm text-gray-700">
-            <div className="flex justify-between">
-              <span>Quadra</span>
-              <span>{currencyFormatter.format(courtValueNumber)}</span>
+        <Card className="h-fit lg:sticky lg:top-24">
+          <CardHeader title="Resumo" />
+          <dl className="num space-y-2 text-sm">
+            <div className="flex justify-between text-ink-soft">
+              <dt>Quadra</dt>
+              <dd>{formatMoney(courtValueNumber)}</dd>
             </div>
-            <div className="flex justify-between">
-              <span>Consumo</span>
-              <span>{currencyFormatter.format(itemsTotal)}</span>
+            <div className="flex justify-between text-ink-soft">
+              <dt>Consumo</dt>
+              <dd>{formatMoney(itemsTotal)}</dd>
             </div>
-            <div className="flex justify-between border-t pt-1 font-semibold">
-              <span>Total</span>
-              <span>{currencyFormatter.format(totalValue)}</span>
+            <div className="flex justify-between border-t border-line pt-2 font-semibold text-ink">
+              <dt>Total</dt>
+              <dd>{formatMoney(totalValue)}</dd>
             </div>
-            <div className="flex justify-between text-primary-700">
-              <span>Por jogador</span>
-              <span className="font-bold">{currencyFormatter.format(valuePerHead)}</span>
-            </div>
+          </dl>
+          <div className="mt-4 rounded-lg bg-brand-soft p-4">
+            <p className="text-[13px] font-medium text-brand">Cada jogador paga</p>
+            <p className="num mt-0.5 text-[28px] font-bold tracking-tight text-ink">{formatMoney(valuePerHead)}</p>
           </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="mt-4 w-full rounded bg-primary-600 px-3 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
-          >
+          <Button type="submit" variant="primary" loading={submitting} className="mt-4 w-full">
             Fechar racha
-          </button>
-        </div>
+          </Button>
+        </Card>
       </form>
     </div>
   );

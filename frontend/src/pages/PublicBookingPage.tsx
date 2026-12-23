@@ -1,508 +1,600 @@
-import { useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { CalendarClock, CalendarDays, Check, ChevronLeft, Repeat, Wallet } from "lucide-react";
 import { api } from "../lib/api";
-import { Availability, Booking, MensalistaHours, MensalistaQuote, PublicCourt, Subscription } from "../types";
-import "../styles/publicBooking.css";
+import { Availability, Booking, MensalistaHours, MensalistaQuote, Subscription } from "../types";
+import { addDaysIso, errorMessage, formatDate, formatMoney, todayIso, WEEKDAYS, WEEKDAYS_SHORT } from "../lib/format";
+import { usePublicArena } from "../lib/useArena";
+import { PublicShell, StickyBar } from "../components/PublicShell";
+import { Button } from "../components/ui/Button";
+import { Input } from "../components/ui/Field";
+import { Alert } from "../components/ui/Alert";
+import { Skeleton } from "../components/ui/Skeleton";
+import { EmptyState } from "../components/ui/EmptyState";
 
-const WEEKDAY_LABELS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-
-const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-
-function todayIso() {
-  const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-}
+const CANCEL_HOURS = 24;
+const DAYS_AHEAD = 14;
 
 function formatDuration(minutes?: number) {
   if (!minutes) return "";
-  const hours = Math.floor(minutes / 60);
-  const mins = minutes % 60;
-  if (hours === 0) return `${mins}min`;
-  if (mins === 0) return `${hours}h`;
-  return `${hours}h${String(mins).padStart(2, "0")}`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h}h` : `${h}h${String(m).padStart(2, "0")}`;
+}
+
+function Chip({ active, children, onClick, label }: { active: boolean; children: React.ReactNode; onClick: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      aria-label={label}
+      className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
+        active ? "border-navy bg-navy text-white" : "border-line-strong bg-surface-raised text-ink hover:border-ink-faint"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CustomerFields({
+  name,
+  phone,
+  consent,
+  onName,
+  onPhone,
+  onConsent,
+}: {
+  name: string;
+  phone: string;
+  consent: boolean;
+  onName: (v: string) => void;
+  onPhone: (v: string) => void;
+  onConsent: (v: boolean) => void;
+}) {
+  return (
+    <div className="space-y-4">
+      <Input label="Nome completo" required autoComplete="name" value={name} onChange={(e) => onName(e.target.value)} />
+      <Input
+        label="Celular com DDD"
+        required
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel"
+        placeholder="(11) 99999-9999"
+        value={phone}
+        onChange={(e) => onPhone(e.target.value)}
+        hint="A arena usa para falar com você sobre a reserva."
+      />
+      <div className="rounded-xl border border-line bg-surface-raised p-4 text-sm">
+        <p className="font-semibold text-ink">Política da arena</p>
+        <p className="mt-1 text-ink-soft">
+          Cancelamento grátis até {CANCEL_HOURS} horas antes do jogo, pelo link que aparece ao confirmar. O pagamento é feito na
+          arena, antes do jogo.
+        </p>
+      </div>
+      <label className="flex cursor-pointer items-start gap-3 text-sm text-ink-soft">
+        <input type="checkbox" required checked={consent} onChange={(e) => onConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
+        <span>Li a política da arena e autorizo o uso do meu nome e celular para esta reserva.</span>
+      </label>
+    </div>
+  );
 }
 
 export function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [arenaName, setArenaName] = useState<string | null>(null);
-  const [courts, setCourts] = useState<PublicCourt[]>([]);
+  const { arenaName, courts, notFound } = usePublicArena(slug);
+  const [mode, setMode] = useState<"AVULSO" | "MENSALISTA">("AVULSO");
   const [courtId, setCourtId] = useState("");
   const [date, setDate] = useState(todayIso());
   const [availability, setAvailability] = useState<Availability | null>(null);
   const [loadingAvailability, setLoadingAvailability] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [withExtraBlock, setWithExtraBlock] = useState(false);
+  const [step, setStep] = useState<"escolha" | "dados">("escolha");
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
+  const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
 
-  const [mode, setMode] = useState<"AVULSO" | "MENSALISTA">("AVULSO");
-  const [mensalistaWeekday, setMensalistaWeekday] = useState(new Date().getDay());
-  const [mensalistaStartTime, setMensalistaStartTime] = useState("");
+  const [weekday, setWeekday] = useState(new Date().getDay());
+  const [mensalistaStart, setMensalistaStart] = useState("");
   const [mensalistaHours, setMensalistaHours] = useState<MensalistaHours | null>(null);
-  const [mensalistaQuote, setMensalistaQuote] = useState<MensalistaQuote | null>(null);
-  const [mensalistaQuoteLoading, setMensalistaQuoteLoading] = useState(false);
-  const [mensalistaCustomerName, setMensalistaCustomerName] = useState("");
-  const [mensalistaCustomerPhone, setMensalistaCustomerPhone] = useState("");
-  const [mensalistaError, setMensalistaError] = useState<string | null>(null);
-  const [mensalistaSubmitting, setMensalistaSubmitting] = useState(false);
+  const [quote, setQuote] = useState<MensalistaQuote | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
   const [confirmedSubscription, setConfirmedSubscription] = useState<Subscription | null>(null);
 
   useEffect(() => {
-    if (!slug) return;
-    api.get(`/booking/${slug}/courts`).then((res) => {
-      setArenaName(res.data.arenaName);
-      setCourts(res.data.courts);
-      if (res.data.courts.length > 0) setCourtId(res.data.courts[0].id);
-    });
-  }, [slug]);
+    if (courts && courts.length > 0 && !courtId) setCourtId(courts[0].id);
+  }, [courts, courtId]);
 
-  useEffect(() => {
-    if (!slug || !courtId || !date) return;
+  const selectedCourt = useMemo(() => courts?.find((c) => c.id === courtId), [courts, courtId]);
+  const mensalistaCourts = useMemo(() => (courts ?? []).filter((c) => c.mensalistaHourlyRate), [courts]);
+
+  function loadAvailability() {
+    if (!slug || !courtId) return;
     setLoadingAvailability(true);
-    setSelectedSlot(null);
     api
       .get(`/booking/${slug}/courts/${courtId}/availability`, { params: { date } })
       .then((res) => setAvailability(res.data))
+      .catch(() => setAvailability(null))
       .finally(() => setLoadingAvailability(false));
-  }, [slug, courtId, date]);
+  }
+
+  useEffect(() => {
+    setSelectedSlot(null);
+    setWithExtraBlock(false);
+    if (mode === "AVULSO") loadAvailability();
+  }, [slug, courtId, date, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!slug || !courtId || mode !== "MENSALISTA") return;
-    setMensalistaQuote(null);
-    setMensalistaStartTime("");
+    setQuote(null);
+    setMensalistaStart("");
     api
-      .get(`/booking/${slug}/courts/${courtId}/mensalista/hours`, { params: { weekday: mensalistaWeekday } })
+      .get(`/booking/${slug}/courts/${courtId}/mensalista/hours`, { params: { weekday } })
       .then((res) => setMensalistaHours(res.data))
       .catch(() => setMensalistaHours({ open: false }));
-  }, [slug, courtId, mode, mensalistaWeekday]);
+  }, [slug, courtId, mode, weekday]);
 
-  const selectedCourt = useMemo(() => courts.find((c) => c.id === courtId), [courts, courtId]);
-
-  const mensalistaTimeOptions = useMemo(() => {
-    if (!mensalistaHours?.open || !mensalistaHours.openTime || !mensalistaHours.closeTime || !mensalistaHours.slotMinutes) {
-      return [] as string[];
+  useEffect(() => {
+    if (mode === "MENSALISTA" && selectedCourt && !selectedCourt.mensalistaHourlyRate && mensalistaCourts[0]) {
+      setCourtId(mensalistaCourts[0].id);
     }
+  }, [mode, selectedCourt, mensalistaCourts]);
+
+  const mensalistaTimes = useMemo(() => {
+    const h = mensalistaHours;
+    if (!h?.open || !h.openTime || !h.closeTime || !h.slotMinutes) return [] as string[];
     const options: string[] = [];
-    let cursor = mensalistaHours.openTime;
-    while (cursor < mensalistaHours.closeTime) {
-      const [h, m] = cursor.split(":").map(Number);
-      const end = new Date(0, 0, 0, h, m + mensalistaHours.slotMinutes);
+    let cursor = h.openTime;
+    while (cursor < h.closeTime) {
+      const [hh, mm] = cursor.split(":").map(Number);
+      const end = new Date(0, 0, 0, hh, mm + h.slotMinutes);
       const endStr = `${String(end.getHours()).padStart(2, "0")}:${String(end.getMinutes()).padStart(2, "0")}`;
-      if (endStr > mensalistaHours.closeTime) break;
+      if (endStr > h.closeTime || endStr <= cursor) break;
       options.push(cursor);
       cursor = endStr;
     }
     return options;
   }, [mensalistaHours]);
 
-  async function handleMensalistaQuote() {
-    if (!slug || !courtId || !mensalistaStartTime) return;
-    setMensalistaQuoteLoading(true);
-    setMensalistaError(null);
-    setMensalistaQuote(null);
-    try {
-      const res = await api.get(`/booking/${slug}/courts/${courtId}/mensalista/quote`, {
-        params: { weekday: mensalistaWeekday, startTime: mensalistaStartTime },
-      });
-      setMensalistaQuote(res.data);
-    } catch (err: any) {
-      setMensalistaError(err.response?.data?.message ?? "Não foi possível consultar a disponibilidade.");
-    } finally {
-      setMensalistaQuoteLoading(false);
-    }
-  }
+  useEffect(() => {
+    if (!slug || !courtId || !mensalistaStart) return;
+    setQuoteLoading(true);
+    setError(null);
+    setQuote(null);
+    api
+      .get(`/booking/${slug}/courts/${courtId}/mensalista/quote`, { params: { weekday, startTime: mensalistaStart } })
+      .then((res) => setQuote(res.data))
+      .catch((err) => setError(errorMessage(err, "Esse horário não está livre em todas as semanas. Escolha outro.")))
+      .finally(() => setQuoteLoading(false));
+  }, [slug, courtId, weekday, mensalistaStart]);
 
-  async function handleMensalistaSubmit() {
-    if (!slug || !courtId || !mensalistaStartTime) return;
-    setMensalistaSubmitting(true);
-    setMensalistaError(null);
-    setConfirmedSubscription(null);
-    try {
-      const res = await api.post(`/booking/${slug}/courts/${courtId}/mensalista`, {
-        weekday: mensalistaWeekday,
-        startTime: mensalistaStartTime,
-        customerName: mensalistaCustomerName,
-        customerPhone: mensalistaCustomerPhone,
-      });
-      setConfirmedSubscription(res.data);
-      setMensalistaQuote(null);
-      setMensalistaCustomerName("");
-      setMensalistaCustomerPhone("");
-    } catch (err: any) {
-      setMensalistaError(err.response?.data?.message ?? "Não foi possível concluir a assinatura.");
-    } finally {
-      setMensalistaSubmitting(false);
-    }
-  }
+  const days = useMemo(() => Array.from({ length: DAYS_AHEAD }, (_, i) => addDaysIso(todayIso(), i)), []);
+  const slotEnd = availability?.slots.find((s) => s.startTime === selectedSlot)?.endTime;
+  const totalPrice = availability?.hourlyRate ? Number(availability.hourlyRate) + (withExtraBlock ? Number(availability.extraBlockPrice ?? 0) : 0) : 0;
+  const canContinue = mode === "AVULSO" ? Boolean(selectedSlot) : Boolean(quote);
 
-  const totalPrice = useMemo(() => {
-    if (!availability?.hourlyRate) return 0;
-    const base = Number(availability.hourlyRate);
-    const extra = withExtraBlock ? Number(availability.extraBlockPrice ?? 0) : 0;
-    return base + extra;
-  }, [availability, withExtraBlock]);
-
-  const selectedSlotEnd = useMemo(
-    () => availability?.slots.find((s) => s.startTime === selectedSlot)?.endTime,
-    [availability, selectedSlot],
-  );
-
-  async function handleSubmit() {
-    if (!slug || !courtId || !selectedSlot) return;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!slug || !courtId) return;
     setSubmitting(true);
     setError(null);
-    setSuccess(null);
-    setConfirmedBooking(null);
     try {
-      const bookingRes = await api.post(`/booking/${slug}/courts/${courtId}`, {
-        date,
-        startTime: selectedSlot,
-        withExtraBlock,
-        customerName,
-        customerPhone,
-      });
-      const booking: Booking = bookingRes.data;
-      setSuccess("Reserva confirmada com sucesso!");
-      setConfirmedBooking(booking);
-      setSelectedSlot(null);
-      setCustomerName("");
-      setCustomerPhone("");
-      const res = await api.get(`/booking/${slug}/courts/${courtId}/availability`, { params: { date } });
-      setAvailability(res.data);
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? "Não foi possível concluir a reserva.");
+      if (mode === "AVULSO") {
+        const res = await api.post(`/booking/${slug}/courts/${courtId}`, {
+          date,
+          startTime: selectedSlot,
+          withExtraBlock,
+          customerName,
+          customerPhone,
+        });
+        setConfirmedBooking(res.data);
+      } else {
+        const res = await api.post(`/booking/${slug}/courts/${courtId}/mensalista`, {
+          weekday,
+          startTime: mensalistaStart,
+          customerName,
+          customerPhone,
+        });
+        setConfirmedSubscription(res.data);
+      }
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível concluir. Tente outro horário."));
+      if (mode === "AVULSO") {
+        setStep("escolha");
+        loadAvailability();
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
-  return (
-    <div className="pb-page">
-      <div className="pb-wrap">
-        <header className="pb-header">
-          <p className="pb-eyebrow">Agendamento</p>
-          <h1 className="pb-title">{arenaName ?? " "}</h1>
-          <div className="pb-rule" />
-          <p className="pb-subtitle">Reserve seu horário em menos de um minuto.</p>
-          {slug && (
-            <p className="pb-foot-note" style={{ marginTop: "0.85rem" }}>
-              <Link to={`/agendar/${slug}/minhas-reservas`} style={{ color: "var(--pb-accent)", fontWeight: 600 }}>
-                Já reservou? Veja suas reservas
-              </Link>
-            </p>
-          )}
-        </header>
+  function restart() {
+    setConfirmedBooking(null);
+    setConfirmedSubscription(null);
+    setStep("escolha");
+    setSelectedSlot(null);
+    setMensalistaStart("");
+    setQuote(null);
+    setConsent(false);
+    loadAvailability();
+  }
 
-        {courts.length === 0 && <p className="pb-empty">Nenhuma quadra disponível para agendamento.</p>}
+  const subtitle = "Reserve em menos de um minuto";
 
-        {courts.length > 0 && (
-          <>
-            {selectedCourt?.mensalistaHourlyRate && (
-              <div className="pb-checkbox-row" style={{ justifyContent: "center", gap: "0.75rem" }}>
-                <button
-                  type="button"
-                  onClick={() => setMode("AVULSO")}
-                  className="pb-cta"
-                  style={{
-                    width: "auto",
-                    padding: "0.5rem 1.1rem",
-                    background: mode === "AVULSO" ? "var(--pb-accent)" : "var(--pb-surface)",
-                    color: mode === "AVULSO" ? "var(--pb-surface)" : "var(--pb-ink)",
-                    border: "1px solid var(--pb-line)",
-                  }}
-                >
-                  Avulso
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("MENSALISTA")}
-                  className="pb-cta"
-                  style={{
-                    width: "auto",
-                    padding: "0.5rem 1.1rem",
-                    background: mode === "MENSALISTA" ? "var(--pb-accent)" : "var(--pb-surface)",
-                    color: mode === "MENSALISTA" ? "var(--pb-surface)" : "var(--pb-ink)",
-                    border: "1px solid var(--pb-line)",
-                  }}
-                >
-                  Mensalista
-                </button>
-              </div>
-            )}
+  if (notFound) {
+    return (
+      <PublicShell arenaName="Arena não encontrada">
+        <EmptyState title="Não encontramos esta arena" description="Confira o link com a arena. Ele pode ter mudado ou estar desativado." />
+      </PublicShell>
+    );
+  }
 
-            <div className="pb-field-group" style={mode === "MENSALISTA" ? { gridTemplateColumns: "1fr" } : undefined}>
-              <div className="pb-field">
-                <label htmlFor="courtSelect">Quadra</label>
-                <select id="courtSelect" value={courtId} onChange={(e) => setCourtId(e.target.value)}>
-                  {courts.map((court) => (
-                    <option key={court.id} value={court.id}>
-                      {court.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {mode === "AVULSO" && (
-                <div className="pb-field">
-                  <label htmlFor="dateInput">Data</label>
-                  <input
-                    id="dateInput"
-                    type="date"
-                    min={todayIso()}
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </div>
-              )}
+  // Confirmation screens
+  if (confirmedBooking) {
+    const cancelUrl = `/agendar/${slug}/cancelar/${confirmedBooking.id}?token=${confirmedBooking.cancelToken}`;
+    return (
+      <PublicShell arenaName={arenaName}>
+        <div className="text-center">
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-ok-soft text-ok">
+            <Check className="h-8 w-8" />
+          </span>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight">Reserva confirmada</h1>
+          <p className="mt-1 text-sm text-ink-muted">Mostre esta tela na arena se precisar.</p>
+        </div>
+        <dl className="mb-4 mt-6 space-y-2.5 rounded-xl border border-line bg-surface-raised p-5 text-sm">
+          {[
+            ["Quadra", selectedCourt?.name],
+            ["Data", formatDate(confirmedBooking.date, { weekday: "long", day: "2-digit", month: "2-digit" })],
+            ["Horário", `${confirmedBooking.startTime} às ${confirmedBooking.endTime}`],
+            ["Nome", confirmedBooking.customerName],
+          ].map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-4">
+              <dt className="text-ink-muted">{k}</dt>
+              <dd className="text-right font-semibold first-letter:uppercase">{v}</dd>
             </div>
+          ))}
+          <div className="flex justify-between gap-4 border-t border-line pt-2.5">
+            <dt className="text-ink-muted">Valor</dt>
+            <dd className="num font-bold">{formatMoney(confirmedBooking.totalPrice)}</dd>
+          </div>
+          <p className="flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">
+            <Wallet className="h-4 w-4" /> Pagamento na arena, antes do jogo
+          </p>
+        </dl>
+        <Alert tone="info">
+          Guarde o link para cancelar até {CANCEL_HOURS} horas antes:{" "}
+          <Link to={cancelUrl} className="font-semibold underline">
+            cancelar esta reserva
+          </Link>
+        </Alert>
+        <div className="mt-6 grid gap-2 sm:grid-cols-2">
+          <Button variant="primary" onClick={restart}>
+            Fazer outra reserva
+          </Button>
+          <Link to={`/agendar/${slug}/minhas-reservas`}>
+            <Button className="w-full">Minhas reservas</Button>
+          </Link>
+        </div>
+      </PublicShell>
+    );
+  }
 
-            {mode === "MENSALISTA" && (
-              <div className="pb-section">
-                {confirmedSubscription && confirmedSubscription.status === "ATIVA" && (
-                  <div className="pb-confirm-card">
-                    <p className="pb-confirm-title">Assinatura mensalista confirmada!</p>
-                    <p>
-                      {WEEKDAY_LABELS[confirmedSubscription.weekday]} · {confirmedSubscription.startTime}–
-                      {confirmedSubscription.endTime}, todo mês, até você ou a arena cancelar.
-                    </p>
-                    <p>
-                      Guarde este link para cancelar sua assinatura se precisar:{" "}
-                      <Link
-                        to={`/agendar/${slug}/mensalista/${confirmedSubscription.id}/cancelar?token=${confirmedSubscription.cancelToken}`}
-                      >
-                        Cancelar esta assinatura
-                      </Link>
-                    </p>
-                  </div>
-                )}
+  if (confirmedSubscription) {
+    const cancelUrl = `/agendar/${slug}/mensalista/${confirmedSubscription.id}/cancelar?token=${confirmedSubscription.cancelToken}`;
+    return (
+      <PublicShell arenaName={arenaName}>
+        <div className="text-center">
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mens-soft text-mens">
+            <Repeat className="h-7 w-7" />
+          </span>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight">Horário fixo confirmado</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Toda {WEEKDAYS[confirmedSubscription.weekday].toLowerCase()}, das {confirmedSubscription.startTime} às {confirmedSubscription.endTime},
+            até você ou a arena cancelar.
+          </p>
+        </div>
+        <div className="mt-6 space-y-4">
+          <Alert tone="warn">O valor de cada mês é acertado direto com a arena.</Alert>
+          <Alert tone="info">
+            Guarde este link se precisar encerrar:{" "}
+            <Link to={cancelUrl} className="font-semibold underline">
+              cancelar horário fixo
+            </Link>
+          </Alert>
+          <Button variant="primary" className="w-full" onClick={restart}>
+            Voltar para a arena
+          </Button>
+        </div>
+      </PublicShell>
+    );
+  }
 
-                {!confirmedSubscription && (
-                  <>
-                    <div className="pb-field-group">
-                      <div className="pb-field">
-                        <label htmlFor="mensalistaWeekday">Dia da semana</label>
-                        <select
-                          id="mensalistaWeekday"
-                          value={mensalistaWeekday}
-                          onChange={(e) => setMensalistaWeekday(Number(e.target.value))}
-                        >
-                          {WEEKDAY_LABELS.map((label, idx) => (
-                            <option key={idx} value={idx}>
-                              {label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="pb-field">
-                        <label htmlFor="mensalistaStartTime">Horário</label>
-                        <select
-                          id="mensalistaStartTime"
-                          value={mensalistaStartTime}
-                          onChange={(e) => setMensalistaStartTime(e.target.value)}
-                          disabled={!mensalistaHours?.open}
-                        >
-                          <option value="">Selecione</option>
-                          {mensalistaTimeOptions.map((time) => (
-                            <option key={time} value={time}>
-                              {time}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+  // Step 2: customer details
+  if (step === "dados") {
+    return (
+      <PublicShell arenaName={arenaName} subtitle="Seus dados">
+        <button type="button" onClick={() => setStep("escolha")} className="mb-4 flex items-center gap-1 text-sm font-semibold text-brand">
+          <ChevronLeft className="h-4 w-4" /> Trocar horário
+        </button>
+        <div className="mb-5 rounded-xl bg-surface-sunken p-4">
+          <p className="font-semibold text-ink">{selectedCourt?.name}</p>
+          <p className="num text-sm text-ink-muted">
+            {mode === "AVULSO"
+              ? `${formatDate(date, { weekday: "long", day: "2-digit", month: "2-digit" })} · ${selectedSlot}–${slotEnd ?? ""} · ${formatMoney(totalPrice)}`
+              : `Toda ${WEEKDAYS[weekday].toLowerCase()} · ${mensalistaStart} · ${formatMoney(quote?.pricePerOccurrence)} por jogo`}
+          </p>
+        </div>
+        <form id="customer-form" onSubmit={submit} className="space-y-4">
+          {error && <Alert tone="error">{error}</Alert>}
+          <CustomerFields name={customerName} phone={customerPhone} consent={consent} onName={setCustomerName} onPhone={setCustomerPhone} onConsent={setConsent} />
+        </form>
+        <StickyBar>
+          <Button type="submit" form="customer-form" variant="primary" loading={submitting} disabled={!consent} className="h-12 w-full text-[15px]">
+            {mode === "AVULSO" ? "Confirmar reserva" : "Confirmar horário fixo"}
+          </Button>
+        </StickyBar>
+      </PublicShell>
+    );
+  }
 
-                    {mensalistaHours && !mensalistaHours.open && (
-                      <p className="pb-alert pb-alert-warn">Quadra fechada nesse dia da semana.</p>
-                    )}
+  // Step 1: choose
+  return (
+    <PublicShell arenaName={arenaName} subtitle={subtitle}>
+      {courts === null ? (
+        <div className="space-y-4">
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-40" />
+        </div>
+      ) : courts.length === 0 ? (
+        <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Nenhuma quadra disponível agora" description="Fale com a arena para reservar." />
+      ) : (
+        <div className="space-y-6">
+          {mensalistaCourts.length > 0 && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-sunken p-1" role="tablist">
+              {(
+                [
+                  ["AVULSO", "Avulso", CalendarClock],
+                  ["MENSALISTA", "Horário fixo", Repeat],
+                ] as const
+              ).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  role="tab"
+                  aria-selected={mode === value}
+                  onClick={() => {
+                    setMode(value);
+                    setError(null);
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold ${
+                    mode === value ? "bg-surface-raised text-ink shadow-sm" : "text-ink-muted"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" /> {label}
+                </button>
+              ))}
+            </div>
+          )}
 
-                    {mensalistaHours?.open && mensalistaHours.pricePerOccurrence && (
-                      <p className="pb-duration-note">
-                        Valor por sessão mensal:{" "}
-                        <strong>{currencyFormatter.format(mensalistaHours.pricePerOccurrence)}</strong>
-                      </p>
-                    )}
+          <section aria-label="Quadra">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Quadra</p>
+            <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+              {(mode === "MENSALISTA" ? mensalistaCourts : courts).map((court) => (
+                <Chip key={court.id} active={court.id === courtId} onClick={() => setCourtId(court.id)}>
+                  {court.name}
+                </Chip>
+              ))}
+            </div>
+          </section>
 
-                    {mensalistaError && <p className="pb-error">{mensalistaError}</p>}
-
-                    {!mensalistaQuote && (
+          {mode === "AVULSO" ? (
+            <>
+              <section aria-label="Dia">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Dia</p>
+                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+                  {days.map((d) => {
+                    const dt = new Date(`${d}T12:00:00`);
+                    const active = d === date;
+                    return (
                       <button
-                        onClick={handleMensalistaQuote}
-                        disabled={mensalistaQuoteLoading || !mensalistaStartTime}
-                        className="pb-cta"
-                        style={{ marginBottom: "1.25rem" }}
+                        key={d}
+                        type="button"
+                        onClick={() => setDate(d)}
+                        aria-pressed={active}
+                        aria-label={formatDate(d, { weekday: "long", day: "numeric", month: "long" })}
+                        className={`flex w-[58px] shrink-0 flex-col items-center rounded-xl border py-2 ${
+                          active ? "border-brand bg-brand text-white" : "border-line-strong bg-surface-raised text-ink"
+                        }`}
                       >
-                        {mensalistaQuoteLoading ? "Consultando..." : "Consultar disponibilidade"}
+                        <span className={`text-[11px] font-medium ${active ? "text-white/80" : "text-ink-muted"}`}>
+                          {d === todayIso() ? "Hoje" : WEEKDAYS_SHORT[dt.getDay()]}
+                        </span>
+                        <span className="num text-lg font-bold">{dt.getDate()}</span>
                       </button>
-                    )}
+                    );
+                  })}
+                </div>
+              </section>
 
-                    {mensalistaQuote && (
-                      <div className="pb-order-card">
-                        <p className="pb-note-muted" style={{ marginBottom: "0.5rem" }}>
-                          {mensalistaQuote.dates.length} datas neste ciclo de 30 dias:{" "}
-                          {mensalistaQuote.dates.map((d) => d.split("-").reverse().join("/")).join(", ")}
-                        </p>
-
-                        <div className="pb-summary">
-                          <span className="pb-summary-label">Total do ciclo</span>
-                          <span className="pb-summary-value">{currencyFormatter.format(mensalistaQuote.totalPrice)}</span>
-                        </div>
-
-                        <p className="pb-note-muted" style={{ marginBottom: "1rem" }}>
-                          O pagamento de cada mês é acertado presencialmente com a arena.
-                        </p>
-
-                        <div className="pb-customer-fields">
-                          <div>
-                            <label htmlFor="mensalistaCustomerName">Seu nome</label>
-                            <input
-                              id="mensalistaCustomerName"
-                              required
-                              value={mensalistaCustomerName}
-                              onChange={(e) => setMensalistaCustomerName(e.target.value)}
-                            />
-                          </div>
-                          <div>
-                            <label htmlFor="mensalistaCustomerPhone">Telefone</label>
-                            <input
-                              id="mensalistaCustomerPhone"
-                              required
-                              value={mensalistaCustomerPhone}
-                              onChange={(e) => setMensalistaCustomerPhone(e.target.value)}
-                            />
-                          </div>
-                        </div>
-
-                        <button
-                          onClick={handleMensalistaSubmit}
-                          disabled={mensalistaSubmitting || !mensalistaCustomerName || !mensalistaCustomerPhone}
-                          className="pb-cta"
-                        >
-                          {mensalistaSubmitting ? "Enviando..." : "Confirmar assinatura"}
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            {mode === "AVULSO" && confirmedBooking && confirmedBooking.status === "CONFIRMADA" && (
-              <div className="pb-confirm-card">
-                <p className="pb-confirm-title">{success ?? "Reserva confirmada com sucesso!"}</p>
-                <p>
-                  {new Date(`${confirmedBooking.date.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")} ·{" "}
-                  {confirmedBooking.startTime}–{confirmedBooking.endTime}
-                </p>
-                <p>
-                  Guarde este link para cancelar sua reserva se precisar:{" "}
-                  <Link to={`/agendar/${slug}/cancelar/${confirmedBooking.id}?token=${confirmedBooking.cancelToken}`}>
-                    Cancelar esta reserva
-                  </Link>
-                </p>
-              </div>
-            )}
-
-            {mode === "AVULSO" && loadingAvailability && <p className="pb-alert-loading">Carregando horários...</p>}
-
-            {mode === "AVULSO" && !loadingAvailability && availability && !availability.open && (
-              <p className="pb-alert pb-alert-warn">
-                Quadra fechada nessa data{availability.reason ? ` (${availability.reason})` : ""}.
-              </p>
-            )}
-
-            {mode === "AVULSO" && !loadingAvailability && availability?.open && (
-              <div className="pb-section">
-                <div className="pb-section-head">
-                  <h2>Horários disponíveis</h2>
-                  {availability.hourlyRate && (
-                    <span className="pb-price">{currencyFormatter.format(Number(availability.hourlyRate))} / sessão</span>
+              <section aria-label="Horários">
+                <div className="mb-2 flex items-baseline justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Horários</p>
+                  {availability?.open && availability.hourlyRate && (
+                    <p className="num text-[13px] text-ink-muted">
+                      {formatDuration(availability.slotMinutes)} · {formatMoney(availability.hourlyRate)}
+                    </p>
                   )}
                 </div>
-                {availability.slotMinutes && (
-                  <p className="pb-duration-note">
-                    Cada sessão dura <strong>{formatDuration(availability.slotMinutes)}</strong>.
-                  </p>
+                {error && (
+                  <div className="mb-3">
+                    <Alert tone="error">{error}</Alert>
+                  </div>
                 )}
-                <div className="pb-slots">
-                  {availability.slots.map((slot) => (
-                    <button
-                      key={slot.startTime}
-                      disabled={!slot.available}
-                      onClick={() => setSelectedSlot((prev) => (prev === slot.startTime ? null : slot.startTime))}
-                      className={`pb-slot ${selectedSlot === slot.startTime ? "pb-slot-selected" : ""}`}
-                    >
-                      {slot.startTime}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {mode === "AVULSO" && selectedSlot && selectedCourt && (
-              <div className="pb-order-card">
-                {Number(selectedCourt.extraBlockMinutes) > 0 && (
-                  <label className="pb-checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={withExtraBlock}
-                      onChange={(e) => setWithExtraBlock(e.target.checked)}
-                    />
+                {loadingAvailability ? (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {Array.from({ length: 8 }, (_, i) => (
+                      <Skeleton key={i} className="h-12" />
+                    ))}
+                  </div>
+                ) : !availability ? (
+                  <Alert tone="error">Não foi possível carregar os horários. Tente de novo.</Alert>
+                ) : !availability.open ? (
+                  <Alert tone="warn">Quadra fechada neste dia{availability.reason ? `: ${availability.reason}` : ""}.</Alert>
+                ) : availability.slots.every((s) => !s.available) ? (
+                  <Alert tone="warn">Todos os horários deste dia já foram reservados. Escolha outro dia.</Alert>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {availability.slots.map((slot) => {
+                      const active = selectedSlot === slot.startTime;
+                      return (
+                        <button
+                          key={slot.startTime}
+                          type="button"
+                          disabled={!slot.available}
+                          onClick={() => setSelectedSlot(active ? null : slot.startTime)}
+                          aria-pressed={active}
+                          className={`num h-12 rounded-xl border text-[15px] font-semibold transition-colors ${
+                            active
+                              ? "border-brand bg-brand text-white"
+                              : slot.available
+                                ? "border-line-strong bg-surface-raised text-ink hover:border-brand"
+                                : "cursor-not-allowed border-transparent bg-line-soft text-ink-faint line-through"
+                          }`}
+                        >
+                          {slot.startTime}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                {selectedSlot && selectedCourt && Number(selectedCourt.extraBlockMinutes) > 0 && (
+                  <label className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-raised p-4 text-sm">
+                    <input type="checkbox" checked={withExtraBlock} onChange={(e) => setWithExtraBlock(e.target.checked)} className="h-4 w-4 accent-brand" />
                     <span>
-                      Adicionar bloco extra de {selectedCourt.extraBlockMinutes} min por{" "}
-                      {currencyFormatter.format(Number(selectedCourt.extraBlockPrice ?? 0))}
+                      Jogar mais {selectedCourt.extraBlockMinutes} min por <strong>{formatMoney(selectedCourt.extraBlockPrice)}</strong>
                     </span>
                   </label>
                 )}
-
-                <div className="pb-summary">
-                  <span className="pb-summary-label">
-                    {selectedSlot}
-                    {selectedSlotEnd ? `–${selectedSlotEnd}` : ""}
-                  </span>
-                  <span className="pb-summary-value">{currencyFormatter.format(totalPrice)}</span>
+              </section>
+            </>
+          ) : (
+            <>
+              <section aria-label="Dia da semana">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Dia da semana</p>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {[1, 2, 3, 4, 5, 6, 0].map((wd) => (
+                    <button
+                      key={wd}
+                      type="button"
+                      onClick={() => setWeekday(wd)}
+                      aria-pressed={weekday === wd}
+                      aria-label={WEEKDAYS[wd]}
+                      className={`h-11 rounded-xl border text-sm font-semibold ${
+                        weekday === wd ? "border-brand bg-brand text-white" : "border-line-strong bg-surface-raised text-ink"
+                      }`}
+                    >
+                      {WEEKDAYS_SHORT[wd]}
+                    </button>
+                  ))}
                 </div>
-
-                <div className="pb-customer-fields">
-                  <div>
-                    <label htmlFor="customerName">Seu nome</label>
-                    <input
-                      id="customerName"
-                      required
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                    />
+              </section>
+              <section aria-label="Horário">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Horário</p>
+                {mensalistaHours && !mensalistaHours.open ? (
+                  <Alert tone="warn">A quadra não abre neste dia da semana.</Alert>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                    {mensalistaTimes.map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setMensalistaStart(t)}
+                        aria-pressed={mensalistaStart === t}
+                        className={`num h-12 rounded-xl border text-[15px] font-semibold ${
+                          mensalistaStart === t ? "border-brand bg-brand text-white" : "border-line-strong bg-surface-raised text-ink hover:border-brand"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
                   </div>
-                  <div>
-                    <label htmlFor="customerPhone">Telefone</label>
-                    <input
-                      id="customerPhone"
-                      required
-                      value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                    />
+                )}
+              </section>
+              {error && <Alert tone="error">{error}</Alert>}
+              {quoteLoading && <Skeleton className="h-28" />}
+              {quote && (
+                <div className="rounded-xl border border-line bg-surface-raised p-4">
+                  <p className="font-semibold text-ink">Primeiros {quote.dates.length} jogos</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {quote.dates.map((d) => (
+                      <span key={d} className="num rounded-full bg-mens-soft px-2.5 py-1 text-xs font-semibold text-mens">
+                        {formatDate(d, { day: "2-digit", month: "2-digit" })}
+                      </span>
+                    ))}
                   </div>
+                  <div className="mt-3 flex justify-between border-t border-line pt-3 text-sm">
+                    <span className="text-ink-muted">{formatMoney(quote.pricePerOccurrence)} por jogo</span>
+                    <span className="num font-bold">{formatMoney(quote.totalPrice)} no ciclo</span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-muted">O valor de cada mês é acertado direto com a arena.</p>
                 </div>
+              )}
+            </>
+          )}
 
-                {error && <p className="pb-error">{error}</p>}
+          <p className="text-center text-sm">
+            <Link to={`/agendar/${slug}/minhas-reservas`} className="font-semibold text-brand">
+              Já reservou? Ver minhas reservas
+            </Link>
+          </p>
+        </div>
+      )}
 
-                <button
-                  onClick={handleSubmit}
-                  disabled={submitting || !customerName || !customerPhone}
-                  className="pb-cta"
-                >
-                  {`Confirmar reserva — ${currencyFormatter.format(totalPrice)}`}
-                </button>
-              </div>
-            )}
-          </>
-        )}
-      </div>
-    </div>
+      {courts && courts.length > 0 && (
+        <StickyBar>
+          <div className="flex items-center gap-4">
+            <div className="min-w-0 flex-1 text-sm">
+              {mode === "AVULSO" && selectedSlot ? (
+                <>
+                  <p className="num truncate text-ink-muted">
+                    {formatDate(date, { weekday: "short", day: "2-digit", month: "2-digit" })} · {selectedCourt?.name} · {selectedSlot}
+                  </p>
+                  <p className="num font-bold text-ink">{formatMoney(totalPrice)}</p>
+                </>
+              ) : mode === "MENSALISTA" && quote ? (
+                <>
+                  <p className="truncate text-ink-muted">
+                    Toda {WEEKDAYS_SHORT[weekday].toLowerCase()} · {mensalistaStart}
+                  </p>
+                  <p className="num font-bold text-ink">{formatMoney(quote.pricePerOccurrence)} por jogo</p>
+                </>
+              ) : (
+                <p className="text-ink-muted">Escolha um horário</p>
+              )}
+            </div>
+            <Button
+              variant="primary"
+              disabled={!canContinue}
+              onClick={() => {
+                setError(null);
+                setStep("dados");
+                window.scrollTo({ top: 0 });
+              }}
+              className="h-12 px-6 text-[15px]"
+            >
+              Continuar
+            </Button>
+          </div>
+        </StickyBar>
+      )}
+    </PublicShell>
   );
 }

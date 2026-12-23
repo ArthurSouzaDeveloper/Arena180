@@ -1,20 +1,32 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Building2, LogOut, Plus } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useFeedback } from "../context/FeedbackContext";
 import { Arena } from "../types";
+import { errorMessage } from "../lib/format";
+import { PageHeader } from "../components/ui/PageHeader";
+import { Card, CardHeader } from "../components/ui/Card";
+import { Input } from "../components/ui/Field";
+import { Button } from "../components/ui/Button";
+import { Badge } from "../components/ui/Badge";
+import { Alert } from "../components/ui/Alert";
+import { SkeletonRows } from "../components/ui/Skeleton";
+import { EmptyState } from "../components/ui/EmptyState";
 
 function slugify(value: string) {
   return value
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 }
 
 export function SuperadminPage() {
   const { user, logout } = useAuth();
-  const [arenas, setArenas] = useState<Arena[]>([]);
+  const { toast, confirm } = useFeedback();
+  const [arenas, setArenas] = useState<Arena[] | null>(null);
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
@@ -28,29 +40,15 @@ export function SuperadminPage() {
     api.get("/superadmin/arenas").then((res) => setArenas(res.data));
   }
 
-  useEffect(() => {
-    loadArenas();
-  }, []);
-
-  function handleNameChange(value: string) {
-    setName(value);
-    if (!slugTouched) {
-      setSlug(slugify(value));
-    }
-  }
+  useEffect(loadArenas, []);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      await api.post("/superadmin/arenas", {
-        name,
-        slug,
-        adminName,
-        adminEmail,
-        adminPassword,
-      });
+      await api.post("/superadmin/arenas", { name, slug, adminName, adminEmail, adminPassword });
+      toast(`${name} criada`);
       setName("");
       setSlug("");
       setSlugTouched(false);
@@ -58,155 +56,130 @@ export function SuperadminPage() {
       setAdminEmail("");
       setAdminPassword("");
       loadArenas();
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? "Não foi possível criar a arena.");
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível criar a arena."));
     } finally {
       setSubmitting(false);
     }
   }
 
   async function toggleActive(arena: Arena) {
+    if (arena.active) {
+      const ok = await confirm({
+        title: `Desativar ${arena.name}?`,
+        description: "A equipe da arena deixa de conseguir entrar e a página de agendamento sai do ar. Nenhum dado é apagado.",
+        confirmLabel: "Desativar",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     await api.put(`/superadmin/arenas/${arena.id}/active`, { active: !arena.active });
+    toast(arena.active ? "Arena desativada" : "Arena reativada");
     loadArenas();
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+    <div className="min-h-screen">
+      <header className="flex items-center justify-between bg-navy px-4 py-3 text-white sm:px-8">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2F6BFF] text-[13px] font-extrabold">180</span>
           <div>
-            <p className="font-semibold text-primary-700">Arena180 · Superadmin</p>
-            <p className="text-xs text-gray-500">{user?.name}</p>
+            <p className="text-sm font-semibold">Arena180 · Administração</p>
+            <p className="text-xs text-[#8FA0BA]">{user?.name}</p>
           </div>
-          <button onClick={logout} className="rounded bg-gray-100 px-3 py-1 text-sm hover:bg-gray-200">
-            Sair
-          </button>
         </div>
+        <button onClick={logout} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#C9D3E3] hover:bg-navy-700 hover:text-white">
+          <LogOut className="h-4 w-4" /> Sair
+        </button>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-6">
-        <h1 className="mb-6 text-xl font-bold">Arenas</h1>
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-8">
+        <PageHeader title="Arenas" description="Clientes do Arena180, com o responsável de cada uma." />
 
-        <form onSubmit={handleSubmit} className="mb-8 space-y-3 rounded-lg border bg-white p-4">
-          <p className="text-sm font-medium text-gray-700">Criar nova arena</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs text-gray-500">Nome da arena</label>
-              <input
+        <Card>
+          <CardHeader title="Nova arena" description="Cria a arena e o acesso do responsável." />
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {error && <Alert tone="error">{error}</Alert>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Nome da arena"
                 required
                 value={name}
-                onChange={(e) => handleNameChange(e.target.value)}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (!slugTouched) setSlug(slugify(e.target.value));
+                }}
               />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-gray-500">Slug (URL pública)</label>
-              <input
+              <Input
+                label="Endereço da página"
                 required
                 value={slug}
+                hint={slug ? `/agendar/${slug}` : "Gerado a partir do nome"}
                 onChange={(e) => {
                   setSlug(e.target.value);
                   setSlugTouched(true);
                 }}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
               />
+              <Input label="Nome do responsável" required value={adminName} onChange={(e) => setAdminName(e.target.value)} />
+              <Input label="E-mail do responsável" required type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
+              <Input label="Senha inicial" required type="password" minLength={6} value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} hint="Mínimo de 6 caracteres." />
             </div>
-            <div>
-              <label className="mb-1 block text-xs text-gray-500">Nome do administrador</label>
-              <input
-                required
-                value={adminName}
-                onChange={(e) => setAdminName(e.target.value)}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              />
+            <div className="flex justify-end">
+              <Button type="submit" variant="primary" loading={submitting} icon={<Plus className="h-4 w-4" />}>
+                Criar arena
+              </Button>
             </div>
-            <div>
-              <label className="mb-1 block text-xs text-gray-500">E-mail do administrador</label>
-              <input
-                required
-                type="email"
-                value={adminEmail}
-                onChange={(e) => setAdminEmail(e.target.value)}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs text-gray-500">Senha inicial</label>
-              <input
-                required
-                type="password"
-                minLength={6}
-                value={adminPassword}
-                onChange={(e) => setAdminPassword(e.target.value)}
-                className="w-full rounded border border-gray-300 px-3 py-2 text-sm"
-              />
-            </div>
+          </form>
+        </Card>
+
+        {arenas === null ? (
+          <Card>
+            <SkeletonRows />
+          </Card>
+        ) : arenas.length === 0 ? (
+          <EmptyState icon={<Building2 className="h-5 w-5" />} title="Nenhuma arena cadastrada" description="Crie a primeira arena no formulário acima." />
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-line bg-surface-raised">
+            <table className="w-full min-w-[680px] text-left text-sm">
+              <thead>
+                <tr className="bg-surface-sunken text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <th scope="col" className="px-4 py-3">Arena</th>
+                  <th scope="col" className="px-4 py-3">Responsável</th>
+                  <th scope="col" className="px-4 py-3">Quadras</th>
+                  <th scope="col" className="px-4 py-3">Situação</th>
+                  <th scope="col" className="px-4 py-3"><span className="sr-only">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {arenas.map((arena) => (
+                  <tr key={arena.id} className="border-t border-line-soft">
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-ink">{arena.name}</p>
+                      <p className="text-xs text-ink-muted">/agendar/{arena.slug}</p>
+                    </td>
+                    <td className="px-4 py-3 text-ink-soft">
+                      {arena.users[0] ? (
+                        <>
+                          <p>{arena.users[0].name}</p>
+                          <p className="text-xs text-ink-muted">{arena.users[0].email}</p>
+                        </>
+                      ) : (
+                        "Sem responsável"
+                      )}
+                    </td>
+                    <td className="num px-4 py-3 text-ink-soft">{arena._count.courts}</td>
+                    <td className="px-4 py-3">{arena.active ? <Badge tone="ok">Ativa</Badge> : <Badge tone="bad">Desativada</Badge>}</td>
+                    <td className="px-4 py-3 text-right">
+                      <Button size="sm" variant={arena.active ? "danger" : "secondary"} onClick={() => toggleActive(arena)}>
+                        {arena.active ? "Desativar" : "Reativar"}
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
-          >
-            Criar arena
-          </button>
-        </form>
-
-        <div className="overflow-x-auto rounded-lg border bg-white">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-              <tr>
-                <th className="px-4 py-2">Arena</th>
-                <th className="px-4 py-2">Admin</th>
-                <th className="px-4 py-2">Quadras</th>
-                <th className="px-4 py-2">Status</th>
-                <th className="px-4 py-2"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {arenas.map((arena) => (
-                <tr key={arena.id} className="border-t">
-                  <td className="px-4 py-2">
-                    <p className="font-medium">{arena.name}</p>
-                    <p className="text-xs text-gray-500">/agendar/{arena.slug}</p>
-                  </td>
-                  <td className="px-4 py-2 text-gray-600">
-                    {arena.users[0] ? `${arena.users[0].name} (${arena.users[0].email})` : "—"}
-                  </td>
-                  <td className="px-4 py-2 text-gray-600">{arena._count.courts}</td>
-                  <td className="px-4 py-2">
-                    <span
-                      className={
-                        arena.active
-                          ? "rounded bg-primary-100 px-2 py-1 text-xs font-semibold text-primary-700"
-                          : "rounded bg-red-100 px-2 py-1 text-xs font-semibold text-red-700"
-                      }
-                    >
-                      {arena.active ? "Ativa" : "Desativada"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2 text-right">
-                    <button
-                      onClick={() => toggleActive(arena)}
-                      className="rounded bg-gray-100 px-3 py-1 text-xs hover:bg-gray-200"
-                    >
-                      {arena.active ? "Desativar" : "Ativar"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {arenas.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-gray-400">
-                    Nenhuma arena cadastrada.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        )}
       </main>
     </div>
   );

@@ -1,23 +1,21 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Check, Repeat } from "lucide-react";
 import { api } from "../lib/api";
 import { Subscription } from "../types";
-import "../styles/publicBooking.css";
-
-const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const WEEKDAY_LABELS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-
-const STATUS_LABEL: Record<Subscription["status"], string> = {
-  AGUARDANDO_PAGAMENTO: "Aguardando pagamento",
-  ATIVA: "Ativa",
-  CANCELADA: "Cancelada",
-};
+import { errorMessage, formatMoney, WEEKDAYS } from "../lib/format";
+import { usePublicArena } from "../lib/useArena";
+import { PublicShell } from "../components/PublicShell";
+import { Button } from "../components/ui/Button";
+import { Badge } from "../components/ui/Badge";
+import { Alert } from "../components/ui/Alert";
+import { Skeleton } from "../components/ui/Skeleton";
 
 export function CancelSubscriptionPage() {
   const { slug, subscriptionId } = useParams<{ slug: string; subscriptionId: string }>();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
-
+  const { arenaName } = usePublicArena(slug);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +31,7 @@ export function CancelSubscriptionPage() {
     api
       .get(`/booking/${slug}/subscriptions/${subscriptionId}`, { params: { token } })
       .then((res) => setSubscription(res.data))
-      .catch((err) => setError(err.response?.data?.message ?? "Assinatura não encontrada."))
+      .catch((err) => setError(errorMessage(err, "Horário fixo não encontrado.")))
       .finally(() => setLoading(false));
   }, [slug, subscriptionId, token]);
 
@@ -44,63 +42,55 @@ export function CancelSubscriptionPage() {
     try {
       await api.post(`/booking/${slug}/subscriptions/${subscriptionId}/cancel`, { token });
       setCancelled(true);
-    } catch (err: any) {
-      setError(err.response?.data?.message ?? "Não foi possível cancelar a assinatura.");
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível cancelar."));
     } finally {
       setCancelling(false);
     }
   }
 
   return (
-    <div className="pb-page">
-      <div className="pb-wrap">
-        <header className="pb-header">
-          <p className="pb-eyebrow">Mensalista</p>
-          <h1 className="pb-title">Cancelar assinatura mensalista</h1>
-          <div className="pb-rule" />
-        </header>
-
-        {loading && <p className="pb-loading">Carregando...</p>}
-
-        {!loading && error && !subscription && <p className="pb-error">{error}</p>}
-
-        {!loading && subscription && !cancelled && (
-          <div className="pb-card">
-            <p className="pb-card-title">
-              {WEEKDAY_LABELS[subscription.weekday]} · {subscription.startTime}–{subscription.endTime}
-            </p>
-            <p className="pb-card-meta">
-              Valor por ocorrência: <strong>{currencyFormatter.format(Number(subscription.pricePerOccurrence))}</strong>
-            </p>
-            <span
-              className={`pb-status-pill ${
-                subscription.status === "ATIVA" ? "pb-status-confirmed" : "pb-status-cancelled"
-              }`}
-            >
-              {STATUS_LABEL[subscription.status]}
+    <PublicShell arenaName={arenaName} subtitle="Horário fixo" backTo={`/agendar/${slug}`}>
+      {loading ? (
+        <Skeleton className="h-32" />
+      ) : cancelled ? (
+        <div className="text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-ok-soft text-ok">
+            <Check className="h-7 w-7" />
+          </span>
+          <h1 className="mt-4 text-xl font-bold">Horário fixo cancelado</h1>
+          <p className="mt-1 text-sm text-ink-muted">Os próximos jogos foram liberados.</p>
+          <Link to={`/agendar/${slug}`} className="mt-6 inline-block">
+            <Button variant="primary">Voltar para a arena</Button>
+          </Link>
+        </div>
+      ) : !subscription ? (
+        <Alert tone="error">{error}</Alert>
+      ) : (
+        <div className="space-y-4">
+          <h1 className="text-xl font-bold">Cancelar seu horário fixo?</h1>
+          <div className="flex items-center gap-4 rounded-xl border border-line bg-surface-raised p-4">
+            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-mens-soft text-mens">
+              <Repeat className="h-5 w-5" />
             </span>
-
-            <div className="pb-card-divider" />
-
-            {subscription.status === "CANCELADA" ? (
-              <p className="pb-note-muted">Essa assinatura já está cancelada.</p>
-            ) : (
-              <>
-                {error && <p className="pb-error">{error}</p>}
-                <button onClick={handleCancel} disabled={cancelling} className="pb-cta-danger">
-                  {cancelling ? "Cancelando..." : "Confirmar cancelamento da assinatura"}
-                </button>
-              </>
-            )}
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">
+                Toda {WEEKDAYS[subscription.weekday].toLowerCase()} · {subscription.startTime}–{subscription.endTime}
+              </p>
+              <p className="num text-[13px] text-ink-muted">{formatMoney(subscription.pricePerOccurrence)} por jogo</p>
+            </div>
+            {subscription.status === "CANCELADA" ? <Badge>Cancelado</Badge> : <Badge tone="mens">Ativo</Badge>}
           </div>
-        )}
-
-        {cancelled && (
-          <div className="pb-success-card">
-            Assinatura cancelada com sucesso. Os horários futuros já foram liberados.
-          </div>
-        )}
-      </div>
-    </div>
+          {error && <Alert tone="error">{error}</Alert>}
+          {subscription.status === "CANCELADA" ? (
+            <Alert tone="info">Este horário fixo já está cancelado.</Alert>
+          ) : (
+            <Button variant="danger" loading={cancelling} onClick={handleCancel} className="h-12 w-full">
+              Sim, cancelar horário fixo
+            </Button>
+          )}
+        </div>
+      )}
+    </PublicShell>
   );
 }

@@ -74,3 +74,16 @@ describe("saúde da API", () => {
     expect(res.body).toEqual({ status: "ok" });
   });
 });
+
+describe("busca de reservas no painel", () => {
+  it("encontra por nome sem diferenciar maiúsculas e limita o resultado", async () => {
+    const { slug, court, auth } = await createArena();
+    await book(slug, court.id, dayFromToday(3), "10:00", "Rafael Costa");
+    await book(slug, court.id, dayFromToday(3), "11:00", "Marina Rocha");
+    const res = await request(app).get("/api/reservas").query({ q: "rafa", limit: 5 }).set(auth);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].customerName).toBe("Rafael Costa");
+    expect(res.body[0].court.name).toBe("Society 1");
+  });
+});
