@@ -13,7 +13,8 @@ export type Permission =
   | "customers.manage"
   | "customers.privacy"
   | "users.manage"
-  | "audit.view";
+  | "audit.view"
+  | "finance.manage";
 
 export type StaffRole = "OWNER" | "MANAGER" | "RECEPTION";
 
@@ -147,6 +148,7 @@ export interface ReservationRow {
   status: "CONFIRMADA" | "CANCELADA" | "PENDENTE_PAGAMENTO";
   subscriptionId: string | null;
   customerId?: string | null;
+  paidAmount?: number;
   source?: "ONLINE" | "BALCAO";
   notes?: string | null;
 }
@@ -278,4 +280,65 @@ export interface Subscription {
   cancelToken: string;
   dates?: string[];
   totalPrice?: number;
+}
+
+export type PaymentMethod = "DINHEIRO" | "PIX" | "CARTAO_DEBITO" | "CARTAO_CREDITO" | "OUTRO";
+
+export interface Payment {
+  id: string;
+  amount: string;
+  method: PaymentMethod;
+  notes: string | null;
+  paidAt: string;
+  receivedBy: string | null;
+  voidedAt: string | null;
+  voidedBy: string | null;
+}
+
+export interface BookingPayments {
+  total: number;
+  paid: number;
+  remaining: number;
+  payments: Payment[];
+}
+
+export interface FinanceEntry {
+  id: string;
+  type: "RECEITA" | "DESPESA";
+  category: string;
+  description: string;
+  amount: string;
+  dueDate: string;
+  paidAt: string | null;
+  method: PaymentMethod | null;
+  notes: string | null;
+}
+
+export interface FinanceSummary {
+  from: string;
+  to: string;
+  financeStartDate: string;
+  received: number;
+  receivedBreakdown: { bookings: number; rachas: number; otherIncome: number };
+  byMethod: { method: PaymentMethod; total: number }[];
+  expenses: number;
+  expensesByCategory: { category: string; total: number }[];
+  balance: number;
+  receivablesTotal: number;
+  receivables: {
+    id: string;
+    courtId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    customerName: string;
+    customerPhone: string;
+    customerId: string | null;
+    totalPrice: string;
+    paidAmount: number;
+    remaining: number;
+    court: { name: string };
+  }[];
+  upcomingBills: FinanceEntry[];
+  series: { date: string; received: number; expenses: number }[];
 }

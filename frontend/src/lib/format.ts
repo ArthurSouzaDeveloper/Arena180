@@ -61,3 +61,11 @@ export const ROLE_HINTS: Record<string, string> = {
   MANAGER: "Tudo da operação e o faturamento, menos a equipe.",
   RECEPTION: "Reservas, clientes e rachas. Não vê faturamento nem mexe em quadras e preços.",
 };
+
+export const METHOD_LABELS: Record<string, string> = {
+  DINHEIRO: "Dinheiro",
+  PIX: "Pix",
+  CARTAO_DEBITO: "Débito",
+  CARTAO_CREDITO: "Crédito",
+  OUTRO: "Outro",
+};

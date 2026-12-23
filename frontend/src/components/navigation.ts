@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarCheck, Cog, LayoutGrid, LucideIcon, Package, ReceiptText, SquareDashedBottom, History, Users } from "lucide-react";
+import { Wallet, CalendarDays, CalendarCheck, Cog, LayoutGrid, LucideIcon, Package, ReceiptText, SquareDashedBottom, History, Users } from "lucide-react";
 import { Permission } from "../types";
 
 export interface NavItem {
@@ -22,6 +22,10 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { to: "/rachas/nova", label: "Nova racha", icon: ReceiptText, keywords: "comanda conta rateio" },
       { to: "/rachas", label: "Histórico de rachas", icon: History, end: true, keywords: "comandas" },
     ],
+  },
+  {
+    label: "Gestão",
+    items: [{ to: "/financeiro", label: "Financeiro", icon: Wallet, keywords: "caixa despesas receitas pagamentos a receber saldo contas", permission: "finance.manage" }],
   },
   {
     label: "Cadastros",

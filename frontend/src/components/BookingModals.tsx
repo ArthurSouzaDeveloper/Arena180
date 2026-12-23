@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, MessageCircle, UserRound, X } from "lucide-react";
+import { CalendarClock, HandCoins, MessageCircle, UserRound, X } from "lucide-react";
+import { paymentBadge } from "./PaymentModal";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useFeedback } from "../context/FeedbackContext";
@@ -233,11 +234,13 @@ export function BookingDetailModal({
   courts,
   onClose,
   onChanged,
+  onPay,
 }: {
   booking: Booking | null;
   courts: AgendaCourt[];
   onClose: () => void;
   onChanged: () => void;
+  onPay?: (booking: Booking) => void;
 }) {
   const { can } = useAuth();
   const { toast, confirm } = useFeedback();
@@ -329,6 +332,7 @@ export function BookingDetailModal({
             </span>
             {bookingStatusBadge(booking.status, Boolean(booking.subscriptionId))}
             {booking.source === "BALCAO" && <Badge tone="info">Balcão</Badge>}
+            {booking.status === "CONFIRMADA" && paymentBadge(booking.totalPrice, booking.paidAmount ?? 0)}
           </div>
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
@@ -349,6 +353,11 @@ export function BookingDetailModal({
             )}
           </dl>
           <div className="flex flex-wrap gap-2">
+            {onPay && canManage && (booking.paidAmount ?? 0) < Number(booking.totalPrice) && (
+              <Button size="sm" variant="primary" icon={<HandCoins className="h-4 w-4" />} onClick={() => onPay(booking)}>
+                Receber
+              </Button>
+            )}
             {phoneDigits.length >= 10 && (
               <a href={`https://wa.me/55${phoneDigits}`} target="_blank" rel="noreferrer">
                 <Button size="sm" icon={<MessageCircle className="h-4 w-4" />}>

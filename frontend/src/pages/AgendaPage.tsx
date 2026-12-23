@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Ban, CalendarPlus, ChevronLeft, ChevronRight, Plus, SquareDashedBottom } from "lucide-react";
+import { Ban, CalendarPlus, CircleCheck, ChevronLeft, ChevronRight, Plus, SquareDashedBottom } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { AgendaCourt, AgendaDay } from "../types";
@@ -11,6 +11,7 @@ import { Button } from "../components/ui/Button";
 import { Skeleton } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { BookingDetailModal, QuickBookingDefaults, QuickBookingModal } from "../components/BookingModals";
+import { PaymentModal } from "../components/PaymentModal";
 
 type Booking = AgendaDay["bookings"][number];
 
@@ -70,6 +71,7 @@ export function AgendaPage() {
   const [day, setDay] = useState<AgendaDay | null>(null);
   const [selected, setSelected] = useState<Booking | null>(null);
   const [quick, setQuick] = useState<QuickBookingDefaults | null>(null);
+  const [paying, setPaying] = useState<Booking | null>(null);
   const [mobileCourt, setMobileCourt] = useState<string>("");
   const [, setTick] = useState(0);
 
@@ -228,7 +230,10 @@ export function AgendaPage() {
                             mens ? "border-mens/30 bg-mens-soft" : "border-brand/30 bg-brand-soft"
                           }`}
                         >
-                          <span className={`block truncate text-[13px] font-semibold ${mens ? "text-mens" : "text-brand"}`}>{b.customerName}</span>
+                          <span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${mens ? "text-mens" : "text-brand"}`}>
+                            <span className="truncate">{b.customerName}</span>
+                            {(b.paidAmount ?? 0) >= Number(b.totalPrice) && <CircleCheck className="h-3.5 w-3.5 shrink-0 text-ok" aria-label="Pago" />}
+                          </span>
                           <span className="num block text-[11px] text-ink-muted">
                             {b.startTime}–{b.endTime}
                             {b.source === "BALCAO" ? " · balcão" : ""}
@@ -337,7 +342,22 @@ export function AgendaPage() {
         </>
       )}
 
-      <BookingDetailModal booking={selected} courts={courts} onClose={() => setSelected(null)} onChanged={load} />
+      <BookingDetailModal
+        booking={selected}
+        courts={courts}
+        onClose={() => setSelected(null)}
+        onChanged={load}
+        onPay={(b) => {
+          setSelected(null);
+          setPaying(b);
+        }}
+      />
+      <PaymentModal
+        bookingId={paying?.id ?? null}
+        title={paying ? `${paying.customerName} · ${paying.startTime}–${paying.endTime}` : ""}
+        onClose={() => setPaying(null)}
+        onChanged={load}
+      />
       <QuickBookingModal open={quick !== null} onClose={() => setQuick(null)} onCreated={load} courts={courts} defaults={quickDefaults} />
     </div>
   );

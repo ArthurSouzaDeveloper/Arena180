@@ -17,6 +17,7 @@ import { SuperadminPage } from "./pages/SuperadminPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { AgendaPage } from "./pages/AgendaPage";
+import { FinancePage } from "./pages/FinancePage";
 import { RequirePermission } from "./components/RequirePermission";
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
           <Route path="/quadras" element={<RequirePermission permission="courts.manage"><CourtsPage /></RequirePermission>} />
           <Route path="/clientes" element={<RequirePermission permission="customers.manage"><CustomersPage /></RequirePermission>} />
           <Route path="/agenda" element={<AgendaPage />} />
+          <Route path="/financeiro" element={<RequirePermission permission="finance.manage"><FinancePage /></RequirePermission>} />
           <Route path="/reservas" element={<ReservationsPage />} />
           <Route path="/rachas/nova" element={<NewRachaPage />} />
           <Route path="/rachas" element={<RachaHistoryPage />} />

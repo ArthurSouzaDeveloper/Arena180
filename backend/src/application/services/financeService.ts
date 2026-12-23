@@ -191,7 +191,8 @@ export const financeService = {
     const paid = await paidByBooking(played.map((b) => b.id));
     const receivables = played
       .map((b) => ({ ...b, paidAmount: paid.get(b.id) ?? 0, remaining: money(Number(b.totalPrice) - (paid.get(b.id) ?? 0)) }))
-      .filter((b) => b.remaining > 0);
+      // Only games that already started: tonight's 21h game isn't owed yet.
+      .filter((b) => b.remaining > 0 && toBrazilDateTime(b.date.toISOString().slice(0, 10), b.startTime) <= new Date());
 
     const series: { date: string; received: number; expenses: number }[] = [];
     for (let d = from; d <= to && series.length < 92; d = addDaysIso(d, 1)) {

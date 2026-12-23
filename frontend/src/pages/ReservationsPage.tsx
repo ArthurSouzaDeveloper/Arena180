@@ -12,11 +12,15 @@ import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { bookingStatusBadge } from "../components/ui/Badge";
 import { useFeedback } from "../context/FeedbackContext";
+import { useAuth } from "../context/AuthContext";
+import { PaymentModal, paymentBadge } from "../components/PaymentModal";
 
 type Range = "proximas" | "anteriores" | "todas";
 
 export function ReservationsPage() {
   const { toast, confirm } = useFeedback();
+  const { can } = useAuth();
+  const [paying, setPaying] = useState<ReservationRow | null>(null);
   const [params, setParams] = useSearchParams();
   const [courts, setCourts] = useState<Court[]>([]);
   const [courtId, setCourtId] = useState("");
@@ -201,6 +205,7 @@ export function ReservationsPage() {
                   <th scope="col" className="px-4 py-3">Cliente</th>
                   <th scope="col" className="px-4 py-3 text-right">Valor</th>
                   <th scope="col" className="px-4 py-3">Situação</th>
+                  <th scope="col" className="px-4 py-3">Pagamento</th>
                   <th scope="col" className="px-4 py-3"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
@@ -218,7 +223,13 @@ export function ReservationsPage() {
                     </td>
                     <td className="num whitespace-nowrap px-4 py-3 text-right">{formatMoney(row.totalPrice)}</td>
                     <td className="px-4 py-3">{bookingStatusBadge(row.status, Boolean(row.subscriptionId))}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3">{row.status === "CONFIRMADA" && paymentBadge(row.totalPrice, row.paidAmount)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      {row.status === "CONFIRMADA" && can("bookings.manage") && (row.paidAmount ?? 0) < Number(row.totalPrice) && (
+                        <Button size="sm" className="mr-2" onClick={() => setPaying(row)}>
+                          Receber
+                        </Button>
+                      )}
                       {row.status !== "CANCELADA" && (
                         <Button size="sm" variant="danger" onClick={() => cancelReservation(row)}>
                           Cancelar
@@ -244,19 +255,35 @@ export function ReservationsPage() {
                   </div>
                   {bookingStatusBadge(row.status, Boolean(row.subscriptionId))}
                 </div>
-                <div className="mt-3 flex items-center justify-between">
-                  <span className="num text-sm font-semibold">{formatMoney(row.totalPrice)}</span>
-                  {row.status !== "CANCELADA" && (
-                    <Button size="sm" variant="danger" onClick={() => cancelReservation(row)}>
-                      Cancelar
-                    </Button>
-                  )}
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-2">
+                    <span className="num text-sm font-semibold">{formatMoney(row.totalPrice)}</span>
+                    {row.status === "CONFIRMADA" && paymentBadge(row.totalPrice, row.paidAmount)}
+                  </span>
+                  <span className="flex gap-2">
+                    {row.status === "CONFIRMADA" && can("bookings.manage") && (row.paidAmount ?? 0) < Number(row.totalPrice) && (
+                      <Button size="sm" onClick={() => setPaying(row)}>
+                        Receber
+                      </Button>
+                    )}
+                    {row.status !== "CANCELADA" && (
+                      <Button size="sm" variant="danger" onClick={() => cancelReservation(row)}>
+                        Cancelar
+                      </Button>
+                    )}
+                  </span>
                 </div>
               </li>
             ))}
           </ul>
         </>
       )}
+      <PaymentModal
+        bookingId={paying?.id ?? null}
+        title={paying ? `${paying.customerName} · ${paying.court.name} · ${formatDate(paying.date)} ${paying.startTime}` : ""}
+        onClose={() => setPaying(null)}
+        onChanged={load}
+      />
     </div>
   );
 }
