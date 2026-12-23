@@ -1,5 +1,8 @@
 import rateLimit from "express-rate-limit";
 
+// The automated test suite fires many requests from one IP on purpose.
+const skipInTests = () => process.env.NODE_ENV === "test";
+
 // Strict limit on login to blunt password brute-forcing / credential stuffing.
 // Keyed by IP (default), which is what express-rate-limit derives from
 // X-Forwarded-For once `app.set("trust proxy", ...)` is configured — required
@@ -9,6 +12,7 @@ export const loginRateLimit = rateLimit({
   limit: 10,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: skipInTests,
   message: { message: "Muitas tentativas de login. Tente novamente em alguns minutos." },
 });
 
@@ -21,6 +25,7 @@ export const apiRateLimit = rateLimit({
   limit: 600,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: skipInTests,
   message: { message: "Muitas requisições. Tente novamente em alguns minutos." },
 });
 
@@ -33,5 +38,6 @@ export const bookingCreateRateLimit = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: skipInTests,
   message: { message: "Muitas tentativas de reserva. Tente novamente em alguns minutos." },
 });

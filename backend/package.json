@@ -11,7 +11,8 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "quadra:create": "tsx src/scripts/create-quadra.ts",
-    "superadmin:create": "tsx src/scripts/create-superadmin.ts"
+    "superadmin:create": "tsx src/scripts/create-superadmin.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
@@ -34,8 +35,11 @@
     "@types/jsonwebtoken": "^9.0.6",
     "@types/multer": "^1.4.11",
     "@types/node": "^20.14.9",
+    "@types/supertest": "^7.2.1",
     "prisma": "^5.20.0",
+    "supertest": "^7.3.2",
     "tsx": "^4.16.2",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "vitest": "^3.2.7"
   }
 }

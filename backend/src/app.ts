@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import path from "path";
 import { env } from "./config/env";
+import { prisma } from "./config/database";
 import { errorHandler } from "./presentation/middlewares/errorHandler";
 import { apiRateLimit, loginRateLimit } from "./presentation/middlewares/rateLimit";
 import { requestLogger } from "./presentation/middlewares/requestLogger";
@@ -28,7 +29,16 @@ export function createApp() {
   app.use(express.json());
   app.use("/uploads", express.static(path.resolve(process.cwd(), env.uploadsDir)));
 
-  app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  // Used by the container healthcheck and the external uptime monitor: it
+  // also checks the database, so "ok" means the API can really serve requests.
+  app.get("/api/health", async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({ status: "ok" });
+    } catch {
+      res.status(503).json({ status: "unavailable" });
+    }
+  });
 
   app.use(apiRateLimit);
   app.use("/api/auth/login", loginRateLimit);

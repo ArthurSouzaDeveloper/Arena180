@@ -1,5 +1,7 @@
+import { BookingStatus } from "@prisma/client";
 import { prisma } from "../../config/database";
-import { NotFoundError, AppError } from "../../domain/errors";
+import { NotFoundError, AppError, ConflictError } from "../../domain/errors";
+import { overlaps } from "../../domain/time";
 
 const DEFAULT_OPEN_TIME = "08:00";
 const DEFAULT_CLOSE_TIME = "23:00";
@@ -38,6 +40,8 @@ interface CreateBlockInput {
   reason?: string;
 }
 
+const ACTIVE_BOOKING_STATUSES: BookingStatus[] = ["CONFIRMADA", "PENDENTE_PAGAMENTO"];
+
 const TIME_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function assertValidTime(value: string, field: string) {
@@ -53,7 +57,7 @@ function assertValidSlotMinutes(value: number) {
 }
 
 async function assertOwnership(id: string, quadraId: string) {
-  const court = await prisma.court.findFirst({ where: { id, quadraId } });
+  const court = await prisma.court.findFirst({ where: { id, quadraId, archivedAt: null } });
   if (!court) {
     throw new NotFoundError("Quadra não encontrada");
   }
@@ -63,7 +67,7 @@ async function assertOwnership(id: string, quadraId: string) {
 export const courtService = {
   list(quadraId: string) {
     return prisma.court.findMany({
-      where: { quadraId },
+      where: { quadraId, archivedAt: null },
       orderBy: { name: "asc" },
       include: {
         hours: { orderBy: { weekday: "asc" } },
@@ -111,9 +115,35 @@ export const courtService = {
     return prisma.court.update({ where: { id }, data });
   },
 
+  /**
+   * A court with any booking or mensalista history is archived (hidden from
+   * the panel and the public page) instead of deleted, so revenue and
+   * customer history survive. Only a court that was never used is deleted.
+   */
   async remove(id: string, quadraId: string) {
     await assertOwnership(id, quadraId);
-    await prisma.court.delete({ where: { id } });
+    const [bookings, subscriptions] = await Promise.all([
+      prisma.booking.count({ where: { courtId: id } }),
+      prisma.subscription.count({ where: { courtId: id } }),
+    ]);
+    if (bookings + subscriptions === 0) {
+      await prisma.court.delete({ where: { id } });
+      return { archived: false };
+    }
+
+    const today = new Date(new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10));
+    const [upcoming, activeSubscriptions] = await Promise.all([
+      prisma.booking.count({ where: { courtId: id, status: { in: ACTIVE_BOOKING_STATUSES }, date: { gte: today } } }),
+      prisma.subscription.count({ where: { courtId: id, status: { in: ["ATIVA", "AGUARDANDO_PAGAMENTO"] } } }),
+    ]);
+    if (upcoming > 0 || activeSubscriptions > 0) {
+      throw new ConflictError(
+        `Essa quadra tem ${upcoming} reserva(s) futura(s) e ${activeSubscriptions} mensalista(s) ativo(s). Cancele ou remarque antes de excluir.`,
+      );
+    }
+
+    await prisma.court.update({ where: { id }, data: { active: false, archivedAt: new Date() } });
+    return { archived: true };
   },
 
   async setHours(id: string, quadraId: string, hours: CourtHoursInput[]) {
@@ -152,10 +182,34 @@ export const courtService = {
   async addBlock(id: string, quadraId: string, { date, startTime, endTime, reason }: CreateBlockInput) {
     await assertOwnership(id, quadraId);
 
+    if (Boolean(startTime) !== Boolean(endTime)) {
+      throw new AppError("Informe o horário inicial e o final, ou deixe os dois vazios para bloquear o dia todo");
+    }
     if (startTime) assertValidTime(startTime, "Horário inicial");
     if (endTime) assertValidTime(endTime, "Horário final");
     if (startTime && endTime && startTime >= endTime) {
       throw new AppError("Horário inicial deve ser antes do horário final");
+    }
+
+    // Never block a slot someone already booked: the customer would keep a
+    // reservation for a court that is closed. The owner must cancel or move
+    // those bookings first.
+    const dateValue = new Date(date);
+    const bookings = await prisma.booking.findMany({
+      where: {
+        courtId: id,
+        date: dateValue,
+        status: { in: ACTIVE_BOOKING_STATUSES },
+        OR: [{ holdExpiresAt: null }, { holdExpiresAt: { gte: new Date() } }, { status: "CONFIRMADA" }],
+      },
+      orderBy: { startTime: "asc" },
+    });
+    const affected = bookings.filter(
+      (b) => !startTime || !endTime || overlaps(startTime, endTime, b.startTime, b.endTime),
+    );
+    if (affected.length > 0) {
+      const list = affected.map((b) => `${b.startTime} (${b.customerName})`).join(", ");
+      throw new ConflictError(`Há reservas nesse período: ${list}. Cancele ou remarque antes de bloquear.`);
     }
 
     return prisma.courtBlock.create({

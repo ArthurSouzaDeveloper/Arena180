@@ -121,6 +121,7 @@ model Court {
   extraBlockPrice      Decimal? @map("extra_block_price") @db.Decimal(10, 2)
   mensalistaHourlyRate Decimal? @map("mensalista_hourly_rate") @db.Decimal(10, 2)
   active               Boolean  @default(true)
+  archivedAt           DateTime? @map("archived_at")
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -191,7 +192,7 @@ model Booking {
   subscriptionId String?       @map("subscription_id")
   createdAt      DateTime      @default(now())
 
-  court        Court         @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  court        Court         @relation(fields: [courtId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
   @@index([courtId, date])
@@ -222,7 +223,7 @@ model Subscription {
   lastRenewalNoticeCycleStart DateTime?          @map("last_renewal_notice_cycle_start") @db.Date
   createdAt                   DateTime           @default(now())
 
-  court    Court     @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  court    Court     @relation(fields: [courtId], references: [id], onDelete: Restrict)
   bookings Booking[]
 
   @@map("subscriptions")

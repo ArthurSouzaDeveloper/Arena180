@@ -14,6 +14,7 @@ export function CourtsPage() {
   const [extraBlockPrice, setExtraBlockPrice] = useState("");
   const [mensalistaHourlyRate, setMensalistaHourlyRate] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [pageError, setPageError] = useState("");
 
   function loadCourts() {
     api.get("/courts").then((res) => setCourts(res.data));
@@ -52,14 +53,23 @@ export function CourtsPage() {
     loadCourts();
   }
 
-  async function handleDelete(id: string) {
-    await api.delete(`/courts/${id}`);
-    loadCourts();
+  async function handleDelete(court: Court) {
+    if (!window.confirm(`Excluir a quadra ${court.name}? Se ela já teve reservas, será arquivada e o histórico continua salvo.`)) {
+      return;
+    }
+    setPageError("");
+    try {
+      await api.delete(`/courts/${court.id}`);
+      loadCourts();
+    } catch (err: any) {
+      setPageError(err.response?.data?.message ?? "Não foi possível excluir a quadra.");
+    }
   }
 
   return (
     <div>
       <h1 className="mb-6 text-xl font-bold">Quadras</h1>
+      {pageError && <p className="mb-4 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{pageError}</p>}
 
       <form onSubmit={handleSubmit} className="mb-8 flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4">
         <div>
@@ -72,7 +82,7 @@ export function CourtsPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Preço/hora</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Preço por horário</label>
           <input
             required
             type="number"
@@ -117,7 +127,7 @@ export function CourtsPage() {
           />
         </div>
         <div>
-          <label className="mb-1 block text-sm font-medium text-gray-700">Valor mensalista (opcional)</label>
+          <label className="mb-1 block text-sm font-medium text-gray-700">Valor por jogo do mensalista (opcional)</label>
           <input
             type="number"
             min="0"
@@ -142,7 +152,7 @@ export function CourtsPage() {
             key={court.id}
             court={court}
             onToggleActive={() => handleToggleActive(court)}
-            onDelete={() => handleDelete(court.id)}
+            onDelete={() => handleDelete(court)}
             onChanged={loadCourts}
           />
         ))}
@@ -175,6 +185,7 @@ function CourtCard({
   const [blockStart, setBlockStart] = useState("");
   const [blockEnd, setBlockEnd] = useState("");
   const [blockReason, setBlockReason] = useState("");
+  const [blockError, setBlockError] = useState("");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [mensalistaHourlyRate, setMensalistaHourlyRate] = useState(court.mensalistaHourlyRate ?? "");
   const [savingMensalistaRate, setSavingMensalistaRate] = useState(false);
@@ -247,12 +258,18 @@ function CourtCard({
 
   async function addBlock(event: FormEvent) {
     event.preventDefault();
-    await api.post(`/courts/${court.id}/blocks`, {
-      date: blockDate,
-      startTime: blockStart || undefined,
-      endTime: blockEnd || undefined,
-      reason: blockReason || undefined,
-    });
+    setBlockError("");
+    try {
+      await api.post(`/courts/${court.id}/blocks`, {
+        date: blockDate,
+        startTime: blockStart || undefined,
+        endTime: blockEnd || undefined,
+        reason: blockReason || undefined,
+      });
+    } catch (err: any) {
+      setBlockError(err.response?.data?.message ?? "Não foi possível criar o bloqueio.");
+      return;
+    }
     setBlockDate("");
     setBlockStart("");
     setBlockEnd("");
@@ -271,7 +288,7 @@ function CourtCard({
         <div>
           <p className="font-semibold">{court.name}</p>
           <p className="text-sm text-gray-500">
-            {currencyFormatter.format(Number(court.hourlyRate))}/hora
+            {currencyFormatter.format(Number(court.hourlyRate))} por horário de {court.slotMinutes} min
             {court.extraBlockMinutes > 0 && court.extraBlockPrice
               ? ` · bloco extra de ${court.extraBlockMinutes} min por ${currencyFormatter.format(Number(court.extraBlockPrice))}`
               : ""}
@@ -310,7 +327,7 @@ function CourtCard({
       </div>
 
       <div className="mb-4">
-        <p className="mb-2 text-sm font-medium text-gray-700">Valor mensalista (deixe vazio para desativar)</p>
+        <p className="mb-2 text-sm font-medium text-gray-700">Valor por jogo do mensalista (deixe vazio para desativar)</p>
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <input
             type="number"
@@ -417,6 +434,7 @@ function CourtCard({
             Bloquear
           </button>
         </form>
+        {blockError && <p className="mb-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">{blockError}</p>}
         <ul className="space-y-1 text-sm">
           {court.blocks.length === 0 && <li className="text-gray-400">Nenhum bloqueio futuro.</li>}
           {court.blocks.map((block) => (

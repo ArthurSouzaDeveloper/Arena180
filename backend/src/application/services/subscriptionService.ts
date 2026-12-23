@@ -2,6 +2,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
+import { logger } from "../../infrastructure/logging/logger";
+
+const log = logger.child({ component: "subscriptionService" });
 
 const CYCLE_DAYS = 30;
 const EXTEND_HORIZON_DAYS = 60;
@@ -37,6 +40,58 @@ function occurrenceDatesInWindow(weekday: number, from: Date, windowDays: number
     if (candidate.getUTCDay() === weekday) dates.push(candidate);
   }
   return dates;
+}
+
+type OccurrenceOutcome = "created" | "booking_conflict" | "blocked";
+
+/**
+ * Creates one mensalista occurrence with the same guarantees as a public
+ * booking: the conflict check and the insert run in one Serializable
+ * transaction, and court blocks are respected.
+ */
+async function createOccurrence(
+  sub: { id: string; courtId: string; startTime: string; endTime: string; customerName: string; customerPhone: string; pricePerOccurrence: Prisma.Decimal },
+  date: Date,
+): Promise<OccurrenceOutcome> {
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        const blocks = await tx.courtBlock.findMany({ where: { courtId: sub.courtId, date } });
+        const blocked = blocks.some(
+          (b) => !b.startTime || !b.endTime || overlaps(sub.startTime, sub.endTime, b.startTime, b.endTime),
+        );
+        if (blocked) return "blocked" as const;
+
+        const existing = await tx.booking.findMany({
+          where: { courtId: sub.courtId, date, status: { in: [...ACTIVE_BOOKING_STATUSES] } },
+        });
+        if (existing.some((b) => overlaps(sub.startTime, sub.endTime, b.startTime, b.endTime))) {
+          return "booking_conflict" as const;
+        }
+
+        await tx.booking.create({
+          data: {
+            courtId: sub.courtId,
+            date,
+            startTime: sub.startTime,
+            endTime: sub.endTime,
+            customerName: sub.customerName,
+            customerPhone: sub.customerPhone,
+            totalPrice: sub.pricePerOccurrence,
+            status: "CONFIRMADA",
+            subscriptionId: sub.id,
+          },
+        });
+        return "created" as const;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+      return "booking_conflict";
+    }
+    throw err;
+  }
 }
 
 async function findQuadraBySlug(slug: string) {
@@ -330,33 +385,13 @@ export const subscriptionService = {
       if (missing.length === 0) continue;
 
       for (const date of missing) {
-        const conflict = await prisma.booking.findFirst({
-          where: {
-            courtId: sub.courtId,
-            date,
-            status: { in: [...ACTIVE_BOOKING_STATUSES] },
-            OR: [
-              { startTime: { lt: sub.endTime }, endTime: { gt: sub.startTime } },
-            ],
-          },
-        });
-        if (conflict) {
-          console.error(`Conflito ao estender ocorrência do mensalista ${sub.id} em ${dateToIso(date)}`);
-          continue;
+        const outcome = await createOccurrence(sub, date);
+        if (outcome !== "created") {
+          log.warn(
+            { subscriptionId: sub.id, courtId: sub.courtId, date: dateToIso(date), reason: outcome },
+            "Ocorrência de mensalista não criada: horário ocupado",
+          );
         }
-        await prisma.booking.create({
-          data: {
-            courtId: sub.courtId,
-            date,
-            startTime: sub.startTime,
-            endTime: sub.endTime,
-            customerName: sub.customerName,
-            customerPhone: sub.customerPhone,
-            totalPrice: sub.pricePerOccurrence,
-            status: "CONFIRMADA",
-            subscriptionId: sub.id,
-          },
-        });
       }
     }
   },

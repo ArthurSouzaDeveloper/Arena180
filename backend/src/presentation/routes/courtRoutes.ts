@@ -75,8 +75,8 @@ router.put(
 router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    await courtService.remove(req.params.id, req.auth!.quadraId!);
-    res.status(204).send();
+    const result = await courtService.remove(req.params.id, req.auth!.quadraId!);
+    res.json(result);
   }),
 );
 

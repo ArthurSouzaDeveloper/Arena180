@@ -59,7 +59,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           password: ${{ secrets.VPS_PASSWORD }}
-          source: "backend,frontend,docker-compose.prod.yml"
+          source: "backend,frontend,ops,docker-compose.prod.yml"
           target: "/opt/gestquadra"
           strip_components: 0
 

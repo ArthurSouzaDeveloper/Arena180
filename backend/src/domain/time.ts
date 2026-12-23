@@ -21,3 +21,20 @@ export function overlaps(aStart: string, aEnd: string, bStart: string, bEnd: str
 export function toBrazilDateTime(date: string, time = "00:00"): Date {
   return new Date(`${date}T${time}:00-03:00`);
 }
+
+/** Today's calendar date in Brazil (UTC-03:00) as YYYY-MM-DD, whatever the server timezone. */
+export function brazilTodayIso(now: Date = new Date()): string {
+  return new Date(now.getTime() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** Adds whole days to a YYYY-MM-DD date and returns YYYY-MM-DD. */
+export function addDaysIso(dateIso: string, days: number): string {
+  const d = new Date(`${dateIso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Weekday (0 = Sunday) of a YYYY-MM-DD calendar date. */
+export function weekdayOfIso(dateIso: string): number {
+  return new Date(`${dateIso}T00:00:00Z`).getUTCDay();
+}
