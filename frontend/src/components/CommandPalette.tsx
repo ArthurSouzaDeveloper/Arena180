@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { CalendarCheck, CornerDownLeft, Loader2, Search } from "lucide-react";
+import { CalendarCheck, CornerDownLeft, Loader2, Search, UserRound } from "lucide-react";
 import { api } from "../lib/api";
-import { formatDate } from "../lib/format";
-import { NAV_GROUPS } from "./navigation";
+import { formatDate, formatPhone } from "../lib/format";
+import { visibleNavGroups } from "./navigation";
+import { useAuth } from "../context/AuthContext";
 
 interface BookingHit {
   id: string;
@@ -14,6 +15,13 @@ interface BookingHit {
   customerPhone: string;
   status: string;
   court: { name: string };
+}
+
+interface CustomerHit {
+  id: string;
+  name: string;
+  phone: string | null;
+  bookingsCount: number;
 }
 
 interface Item {
@@ -28,12 +36,14 @@ function normalize(text: string) {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
-/** Ctrl+K: jump to any screen or find a booking by customer name or phone. */
+/** Ctrl+K: jump to any screen, or find a customer or booking by name or phone. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const { can } = useAuth();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<BookingHit[]>([]);
+  const [people, setPeople] = useState<CustomerHit[]>([]);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
 
@@ -41,6 +51,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     if (open) {
       setQuery("");
       setHits([]);
+      setPeople([]);
       setActive(0);
       window.setTimeout(() => inputRef.current?.focus(), 0);
     }
@@ -50,10 +61,17 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     const q = query.trim();
     if (!open || q.length < 2) {
       setHits([]);
+      setPeople([]);
       return;
     }
     setLoading(true);
     const timer = window.setTimeout(() => {
+      if (can("customers.manage")) {
+        api
+          .get<{ customers: CustomerHit[] }>("/clientes", { params: { q, limit: 5 } })
+          .then((res) => setPeople(res.data.customers))
+          .catch(() => setPeople([]));
+      }
       api
         .get<BookingHit[]>("/reservas", { params: { q, limit: 8 } })
         .then((res) => setHits(res.data))
@@ -69,7 +87,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       navigate(to);
       onClose();
     };
-    const screens = NAV_GROUPS.flatMap((g) => g.items)
+    const screens = visibleNavGroups(can).flatMap((g) => g.items)
       .filter((item) => !q || normalize(`${item.label} ${item.keywords ?? ""}`).includes(q))
       .map<Item>((item) => ({
         key: `nav:${item.to}`,
@@ -87,8 +105,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       icon: <CalendarCheck className="h-4 w-4" />,
       run: go(`/reservas?q=${encodeURIComponent(b.customerName)}`),
     }));
-    return [...bookings, ...screens];
-  }, [query, hits, navigate, onClose]);
+    const customers = people.map<Item>((c) => ({
+      key: `customer:${c.id}`,
+      label: c.name,
+      hint: `Cliente${c.phone ? ` · ${formatPhone(c.phone)}` : ""} · ${c.bookingsCount} ${c.bookingsCount === 1 ? "reserva" : "reservas"}`,
+      icon: <UserRound className="h-4 w-4" />,
+      run: go(`/clientes?abrir=${c.id}`),
+    }));
+    return [...customers, ...bookings, ...screens];
+  }, [query, hits, people, navigate, onClose, can]);
 
   useEffect(() => setActive(0), [items.length]);
 

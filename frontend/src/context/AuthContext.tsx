@@ -1,6 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { api } from "../lib/api";
-import { Quadra, User } from "../types";
+import { Permission, Quadra, User } from "../types";
 
 interface AuthContextValue {
   user: User | null;
@@ -8,6 +8,8 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** Hides what the profile cannot use. The server checks every request anyway. */
+  can: (permission: Permission) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -27,7 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .get("/auth/me")
       .then((res) => {
-        setUser({ id: res.data.id, name: res.data.name, email: res.data.email, role: res.data.role });
+        setUser({ id: res.data.id, name: res.data.name, email: res.data.email, role: res.data.role, permissions: res.data.permissions ?? [] });
         setQuadra(res.data.quadra);
       })
       .catch(() => {
@@ -49,8 +51,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setQuadra(null);
   }
 
+  const can = (permission: Permission) => Boolean(user?.permissions?.includes(permission));
+
   return (
-    <AuthContext.Provider value={{ user, quadra, loading, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, quadra, loading, login, logout, can }}>{children}</AuthContext.Provider>
   );
 }
 

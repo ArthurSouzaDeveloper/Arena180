@@ -15,6 +15,8 @@ import { CancelSubscriptionPage } from "./pages/CancelSubscriptionPage";
 import { MyBookingsPage } from "./pages/MyBookingsPage";
 import { SuperadminPage } from "./pages/SuperadminPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { CustomersPage } from "./pages/CustomersPage";
+import { RequirePermission } from "./components/RequirePermission";
 
 export default function App() {
   return (
@@ -30,8 +32,9 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<Layout />}>
           <Route path="/" element={<DashboardPage />} />
-          <Route path="/produtos" element={<ProductsPage />} />
-          <Route path="/quadras" element={<CourtsPage />} />
+          <Route path="/produtos" element={<RequirePermission permission="products.manage"><ProductsPage /></RequirePermission>} />
+          <Route path="/quadras" element={<RequirePermission permission="courts.manage"><CourtsPage /></RequirePermission>} />
+          <Route path="/clientes" element={<RequirePermission permission="customers.manage"><CustomersPage /></RequirePermission>} />
           <Route path="/reservas" element={<ReservationsPage />} />
           <Route path="/rachas/nova" element={<NewRachaPage />} />
           <Route path="/rachas" element={<RachaHistoryPage />} />

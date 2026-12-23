@@ -64,7 +64,8 @@ function SetupGuide({ courts, products }: { courts: Court[]; products: Product[]
 }
 
 export function DashboardPage() {
-  const { quadra, user } = useAuth();
+  const { quadra, user, can } = useAuth();
+  const seesRevenue = can("revenue.view");
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [today, setToday] = useState<ReservationRow[] | null>(null);
   const [courts, setCourts] = useState<Court[] | null>(null);
@@ -72,11 +73,11 @@ export function DashboardPage() {
 
   useEffect(() => {
     const day = todayIso();
-    api.get("/dashboard/summary").then((res) => setSummary(res.data));
+    if (seesRevenue) api.get("/dashboard/summary").then((res) => setSummary(res.data));
     api.get("/reservas", { params: { dateFrom: day, dateTo: day } }).then((res) => setToday(res.data));
     api.get("/courts").then((res) => setCourts(res.data));
     api.get("/products").then((res) => setProducts(res.data));
-  }, []);
+  }, [seesRevenue]);
 
   const loading = summary === null;
   const activeToday = (today ?? [])
@@ -98,8 +99,9 @@ export function DashboardPage() {
         }
       />
 
-      {courts !== null && courts.length === 0 && <SetupGuide courts={courts} products={products} />}
+      {courts !== null && courts.length === 0 && can("courts.manage") && <SetupGuide courts={courts} products={products} />}
 
+      {seesRevenue && (
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard label="Faturamento hoje" value={formatMoney(summary?.revenueToday)} detail={revenueDetail(summary?.breakdown.today)} loading={loading} />
         <StatCard label="Nesta semana" value={formatMoney(summary?.revenueWeek)} detail={revenueDetail(summary?.breakdown.week)} loading={loading} />
@@ -111,6 +113,7 @@ export function DashboardPage() {
           loading={today === null}
         />
       </div>
+      )}
 
       <Card>
         <CardHeader
@@ -150,7 +153,7 @@ export function DashboardPage() {
                   <span className="block truncate text-xs text-ink-muted">{b.court.name}</span>
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
-                  <span className="num text-sm text-ink-soft">{formatMoney(b.totalPrice)}</span>
+                  {seesRevenue && <span className="num text-sm text-ink-soft">{formatMoney(b.totalPrice)}</span>}
                   {bookingStatusBadge(b.status, Boolean(b.subscriptionId))}
                 </span>
               </li>

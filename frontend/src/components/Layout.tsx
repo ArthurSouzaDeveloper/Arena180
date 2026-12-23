@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun, X } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { initials } from "../lib/format";
+import { initials, ROLE_LABELS } from "../lib/format";
 import { useTheme } from "../lib/theme";
 import { CommandPalette } from "./CommandPalette";
-import { NAV_GROUPS } from "./navigation";
+import { visibleNavGroups } from "./navigation";
 
 const COLLAPSE_KEY = "arena180:sidebar-collapsed";
 
 function Sidebar({ collapsed, onToggle, onNavigate }: { collapsed: boolean; onToggle?: () => void; onNavigate?: () => void }) {
-  const { user, logout } = useAuth();
+  const { user, logout, can } = useAuth();
   return (
     <div className="flex h-full flex-col gap-6 bg-navy px-3 py-5 text-[#C9D3E3]">
       <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}>
@@ -32,7 +32,7 @@ function Sidebar({ collapsed, onToggle, onNavigate }: { collapsed: boolean; onTo
       </div>
 
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto no-scrollbar">
-        {NAV_GROUPS.map((group) => (
+        {visibleNavGroups(can).map((group) => (
           <nav key={group.label} aria-label={group.label} className="flex flex-col gap-0.5">
             {!collapsed && (
               <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#8293AD]">{group.label}</p>
@@ -70,7 +70,7 @@ function Sidebar({ collapsed, onToggle, onNavigate }: { collapsed: boolean; onTo
         {!collapsed && (
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13px] font-semibold text-white">{user?.name}</p>
-            <p className="truncate text-xs text-[#8FA0BA]">{user?.email}</p>
+            <p className="truncate text-xs text-[#8FA0BA]">{ROLE_LABELS[user?.role ?? ""] ?? ""}</p>
           </div>
         )}
         <button

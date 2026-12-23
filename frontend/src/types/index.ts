@@ -4,11 +4,83 @@ export interface Quadra {
   slug: string;
 }
 
+export type Permission =
+  | "revenue.view"
+  | "bookings.manage"
+  | "courts.manage"
+  | "products.manage"
+  | "rachas.manage"
+  | "customers.manage"
+  | "customers.privacy"
+  | "users.manage"
+  | "audit.view";
+
+export type StaffRole = "OWNER" | "MANAGER" | "RECEPTION";
+
 export interface User {
   id: string;
   name: string;
   email: string;
-  role: "OWNER" | "SUPERADMIN";
+  role: StaffRole | "SUPERADMIN";
+  permissions: Permission[];
+}
+
+export interface StaffUser {
+  id: string;
+  name: string;
+  email: string;
+  role: StaffRole;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  userName: string | null;
+  action: string;
+  entity: string;
+  summary: string;
+  createdAt: string;
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  anonymizedAt: string | null;
+  createdAt: string;
+}
+
+export interface CustomerListItem extends Customer {
+  bookingsCount: number;
+  totalSpent: number;
+  lastBookingDate: string | null;
+}
+
+export interface CustomerDetail extends Customer {
+  bookings: {
+    id: string;
+    courtId: string;
+    date: string;
+    startTime: string;
+    endTime: string;
+    totalPrice: string;
+    status: string;
+    subscriptionId: string | null;
+    court: { name: string };
+  }[];
+  subscriptions: {
+    id: string;
+    weekday: number;
+    startTime: string;
+    endTime: string;
+    status: string;
+    pricePerOccurrence: string;
+    court: { name: string };
+  }[];
+  stats: { playedCount: number; totalSpent: number };
 }
 
 export interface Arena {

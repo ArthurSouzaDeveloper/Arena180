@@ -7,9 +7,11 @@ import { useTheme } from "../lib/theme";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
+import { ActivityLog, TeamSettings } from "../components/TeamSettings";
+import { ROLE_LABELS } from "../lib/format";
 
 export function SettingsPage() {
-  const { quadra, user } = useAuth();
+  const { quadra, user, can } = useAuth();
   const { toast } = useFeedback();
   const { theme, toggle } = useTheme();
   const [copied, setCopied] = useState(false);
@@ -66,8 +68,10 @@ export function SettingsPage() {
             <dd className="mt-0.5 font-medium text-ink">/agendar/{quadra?.slug}</dd>
           </div>
           <div>
-            <dt className="text-ink-muted">Responsável</dt>
-            <dd className="mt-0.5 font-medium text-ink">{user?.name}</dd>
+            <dt className="text-ink-muted">Você</dt>
+            <dd className="mt-0.5 font-medium text-ink">
+              {user?.name} · {ROLE_LABELS[user?.role ?? ""]}
+            </dd>
           </div>
           <div>
             <dt className="text-ink-muted">E-mail de acesso</dt>
@@ -76,6 +80,9 @@ export function SettingsPage() {
         </dl>
         <p className="mt-4 text-xs text-ink-muted">Para mudar o nome ou o endereço da arena, fale com o suporte do Arena180.</p>
       </Card>
+
+      {can("users.manage") && <TeamSettings />}
+      {can("audit.view") && <ActivityLog />}
 
       <Card>
         <CardHeader title="Aparência" description="Vale só para este aparelho." />

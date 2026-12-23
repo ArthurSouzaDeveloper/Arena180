@@ -36,3 +36,28 @@ export function initials(name: string) {
     .map((p) => p[0]!.toUpperCase())
     .join("");
 }
+
+/** Shows a stored phone (digits only) as (11) 98888-7777. */
+export function formatPhone(value: string | null | undefined) {
+  const d = (value ?? "").replace(/\D/g, "");
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return value ?? "";
+}
+
+export function formatDateTime(value: string) {
+  return new Date(value).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+export const ROLE_LABELS: Record<string, string> = {
+  OWNER: "Dono",
+  MANAGER: "Gerente",
+  RECEPTION: "Recepção",
+  SUPERADMIN: "Suporte",
+};
+
+export const ROLE_HINTS: Record<string, string> = {
+  OWNER: "Acesso total, inclusive equipe e faturamento.",
+  MANAGER: "Tudo da operação e o faturamento, menos a equipe.",
+  RECEPTION: "Reservas, clientes e rachas. Não vê faturamento nem mexe em quadras e preços.",
+};
