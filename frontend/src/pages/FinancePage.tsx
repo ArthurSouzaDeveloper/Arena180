@@ -393,7 +393,11 @@ export function FinancePage() {
                   <li key={b.id} className="flex items-center gap-3 py-3 text-sm">
                     <span className="num hidden w-24 text-ink-muted sm:block">{formatDate(b.date)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-ink">{b.customerName}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="truncate font-medium text-ink">{b.customerName}</span>
+                        {b.subscriptionId && <Badge tone="mens">Mensalista</Badge>}
+                        {b.noShowAt && <Badge tone="bad">Faltou</Badge>}
+                      </span>
                       <span className="block text-xs text-ink-muted">
                         <span className="sm:hidden">{formatDate(b.date, { day: "2-digit", month: "2-digit" })} · </span>
                         {b.court.name} · {b.startTime}

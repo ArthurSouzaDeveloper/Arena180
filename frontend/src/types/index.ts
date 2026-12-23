@@ -15,7 +15,8 @@ export type Permission =
   | "users.manage"
   | "audit.view"
   | "finance.manage"
-  | "cash.operate";
+  | "cash.operate"
+  | "settings.manage";
 
 export type StaffRole = "OWNER" | "MANAGER" | "RECEPTION";
 
@@ -59,6 +60,7 @@ export interface CustomerListItem extends Customer {
   bookingsCount: number;
   totalSpent: number;
   lastBookingDate: string | null;
+  noShowCount: number;
 }
 
 export interface CustomerDetail extends Customer {
@@ -71,6 +73,7 @@ export interface CustomerDetail extends Customer {
     totalPrice: string;
     status: string;
     subscriptionId: string | null;
+    noShowAt: string | null;
     court: { name: string };
   }[];
   subscriptions: {
@@ -83,6 +86,43 @@ export interface CustomerDetail extends Customer {
     court: { name: string };
   }[];
   stats: { playedCount: number; totalSpent: number };
+  noShowCount: number;
+  depositRequired: boolean;
+}
+
+export interface ArenaSettings {
+  id: string;
+  name: string;
+  slug: string;
+  contactPhone: string | null;
+  noShowDepositAfter: number | null;
+  noShowDepositPercent: number;
+}
+
+export interface MensalistaRow {
+  id: string;
+  courtId: string;
+  courtName: string;
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  pricePerOccurrence: number;
+  createdAt: string;
+  games: number;
+  noShows: number;
+  total: number;
+  paid: number;
+  remaining: number;
+  nextDate: string | null;
+}
+
+export interface MensalistaOverview {
+  month: string;
+  subscriptions: MensalistaRow[];
+  totals: { active: number; expected?: number; paid?: number; remaining?: number };
 }
 
 export interface Arena {
@@ -216,6 +256,10 @@ export interface ReservationRow {
   paidAmount?: number;
   source?: "ONLINE" | "BALCAO";
   notes?: string | null;
+  noShowAt?: string | null;
+  noShowBy?: string | null;
+  holdExpiresAt?: string | null;
+  depositAmount?: string | null;
 }
 
 export interface AgendaCourt {
@@ -292,6 +336,7 @@ export interface PublicCourt {
 
 export interface PublicCourtsResponse {
   arenaName: string;
+  contactPhone: string | null;
   courts: PublicCourt[];
 }
 
@@ -308,6 +353,8 @@ export interface Booking {
   cancelToken: string;
   depositAmount: string | null;
   paymentMode: "DEPOSITO" | "INTEGRAL" | null;
+  holdExpiresAt?: string | null;
+  depositRequired?: { amount: number; holdExpiresAt: string; contactPhone: string | null } | null;
 }
 
 export interface BookingWithCourt extends Booking {
@@ -364,6 +411,8 @@ export interface BookingPayments {
   total: number;
   paid: number;
   remaining: number;
+  /** Set while the booking waits for the deposit of a player who often misses games. */
+  depositDue: number | null;
   payments: Payment[];
 }
 
@@ -402,6 +451,8 @@ export interface FinanceSummary {
     totalPrice: string;
     paidAmount: number;
     remaining: number;
+    noShowAt: string | null;
+    subscriptionId: string | null;
     court: { name: string };
   }[];
   upcomingBills: FinanceEntry[];

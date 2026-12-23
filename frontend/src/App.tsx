@@ -1,3 +1,4 @@
+import { MensalistasPage } from "./pages/MensalistasPage";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -42,6 +43,7 @@ export default function App() {
           <Route path="/bar" element={<RequirePermission permission="cash.operate"><BarPage /></RequirePermission>} />
           <Route path="/financeiro" element={<RequirePermission permission="finance.manage"><FinancePage /></RequirePermission>} />
           <Route path="/reservas" element={<ReservationsPage />} />
+          <Route path="/mensalistas" element={<MensalistasPage />} />
           <Route path="/rachas/nova" element={<NewRachaPage />} />
           <Route path="/rachas" element={<RachaHistoryPage />} />
           <Route path="/configuracoes" element={<SettingsPage />} />

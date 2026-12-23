@@ -63,7 +63,9 @@ export const financeService = {
     if (!booking) throw new NotFoundError("Reserva não encontrada");
     const payments = await prisma.payment.findMany({ where: { bookingId }, orderBy: { paidAt: "asc" } });
     const paid = money(payments.filter((p) => !p.voidedAt).reduce((s, p) => s + Number(p.amount), 0));
-    return { total: money(booking.totalPrice), paid, remaining: Math.max(0, money(Number(booking.totalPrice) - paid)), payments };
+    const depositDue =
+      booking.status === "PENDENTE_PAGAMENTO" && booking.depositAmount ? Math.max(0, money(Number(booking.depositAmount) - paid)) : null;
+    return { total: money(booking.totalPrice), paid, remaining: Math.max(0, money(Number(booking.totalPrice) - paid)), depositDue, payments };
   },
 
   async registerPayment(actor: Actor, bookingId: string, input: { amount: number; method: PaymentMethod; notes?: string }) {

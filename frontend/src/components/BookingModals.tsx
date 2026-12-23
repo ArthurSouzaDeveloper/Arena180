@@ -1,12 +1,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, HandCoins, MessageCircle, UserRound, X } from "lucide-react";
+import { CalendarClock, CheckCheck, HandCoins, MessageCircle, Undo2, UserRound, UserX, X } from "lucide-react";
 import { paymentBadge } from "./PaymentModal";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useFeedback } from "../context/FeedbackContext";
 import { AgendaCourt, CustomerListItem, ReservationRow } from "../types";
-import { errorMessage, formatDate, formatMoney, formatPhone, todayIso } from "../lib/format";
+import { errorMessage, formatDate, formatDateTime, formatMoney, formatPhone, todayIso } from "../lib/format";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { Input, Select } from "./ui/Field";
@@ -15,10 +15,12 @@ import { Badge, bookingStatusBadge } from "./ui/Badge";
 type Booking = Omit<ReservationRow, "court">;
 
 /** Picks an existing customer by name or phone, or types a new one. */
-function CustomerPicker({
+export function CustomerPicker({
   value,
   onChange,
+  phoneRequired = false,
 }: {
+  phoneRequired?: boolean;
   value: { customer?: Pick<CustomerListItem, "id" | "name" | "phone">; name: string; phone: string };
   onChange: (v: { customer?: Pick<CustomerListItem, "id" | "name" | "phone">; name: string; phone: string }) => void;
 }) {
@@ -96,7 +98,8 @@ function CustomerPicker({
         placeholder="(11) 98888-7777"
         value={value.phone}
         onChange={(e) => onChange({ ...value, phone: e.target.value })}
-        hint="Opcional, mas ajuda a achar o cliente depois."
+        required={phoneRequired}
+        hint={phoneRequired ? "Obrigatório para mensalista: é por ele que o cliente acha os jogos dele." : "Opcional, mas ajuda a achar o cliente depois."}
       />
     </div>
   );
@@ -261,6 +264,20 @@ export function BookingDetailModal({
   const court = courts.find((c) => c.id === booking.courtId);
   const phoneDigits = booking.customerPhone.replace(/\D/g, "");
   const canManage = can("bookings.manage") && booking.status === "CONFIRMADA";
+  const awaitingDeposit = booking.status === "PENDENTE_PAGAMENTO" && Boolean(booking.holdExpiresAt);
+  const started = new Date(`${booking.date.slice(0, 10)}T${booking.startTime}:00-03:00`) <= new Date();
+
+  async function action(path: string, method: "post" | "delete", done: string) {
+    if (!booking) return;
+    try {
+      await api[method](`/reservas/${booking.id}/${path}`);
+      toast(done);
+      onChanged();
+      onClose();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível salvar."), { tone: "error" });
+    }
+  }
 
   async function cancel() {
     if (!booking) return;
@@ -333,7 +350,20 @@ export function BookingDetailModal({
             {bookingStatusBadge(booking.status, Boolean(booking.subscriptionId))}
             {booking.source === "BALCAO" && <Badge tone="info">Balcão</Badge>}
             {booking.status === "CONFIRMADA" && paymentBadge(booking.totalPrice, booking.paidAmount ?? 0)}
+            {booking.noShowAt && <Badge tone="bad">Faltou</Badge>}
           </div>
+          {awaitingDeposit && (
+            <div className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-sm text-ink">
+              Esse cliente faltou outras vezes. A reserva só fica confirmada quando ele pagar o sinal de{" "}
+              <strong className="num">{formatMoney(booking.depositAmount)}</strong> até{" "}
+              <strong className="num">{formatDateTime(booking.holdExpiresAt!)}</strong>. Se não pagar, o horário é liberado sozinho.
+            </div>
+          )}
+          {booking.noShowAt && (
+            <p className="text-sm text-ink-muted">
+              Falta marcada por {booking.noShowBy ?? "equipe"} em {formatDateTime(booking.noShowAt)}. O valor do jogo continua em aberto.
+            </p>
+          )}
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-ink-muted">Telefone</dt>
@@ -353,9 +383,14 @@ export function BookingDetailModal({
             )}
           </dl>
           <div className="flex flex-wrap gap-2">
-            {onPay && canManage && (booking.paidAmount ?? 0) < Number(booking.totalPrice) && (
+            {onPay && (canManage || (awaitingDeposit && can("bookings.manage"))) && (booking.paidAmount ?? 0) < Number(booking.totalPrice) && (
               <Button size="sm" variant="primary" icon={<HandCoins className="h-4 w-4" />} onClick={() => onPay(booking)}>
-                Receber
+                {awaitingDeposit ? "Receber sinal" : "Receber"}
+              </Button>
+            )}
+            {awaitingDeposit && can("bookings.manage") && (
+              <Button size="sm" icon={<CheckCheck className="h-4 w-4" />} onClick={() => action("dispensar-sinal", "post", "Reserva confirmada sem sinal")}>
+                Confirmar sem sinal
               </Button>
             )}
             {phoneDigits.length >= 10 && (
@@ -373,14 +408,30 @@ export function BookingDetailModal({
               </Link>
             )}
           </div>
-          {canManage && (
+          {(canManage || (awaitingDeposit && can("bookings.manage"))) && (
             <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-4">
-              <Button icon={<CalendarClock className="h-4 w-4" />} onClick={() => setMoving(true)}>
-                Remarcar
-              </Button>
-              <Button variant="danger" onClick={cancel}>
-                Cancelar reserva
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {canManage && !started && (
+                  <Button icon={<CalendarClock className="h-4 w-4" />} onClick={() => setMoving(true)}>
+                    Remarcar
+                  </Button>
+                )}
+                {canManage && started && !booking.noShowAt && (
+                  <Button icon={<UserX className="h-4 w-4" />} onClick={() => action("falta", "post", "Falta marcada")}>
+                    Marcar falta
+                  </Button>
+                )}
+                {canManage && booking.noShowAt && (
+                  <Button icon={<Undo2 className="h-4 w-4" />} onClick={() => action("falta", "delete", "Falta desfeita")}>
+                    Desfazer falta
+                  </Button>
+                )}
+              </div>
+              {!booking.noShowAt && (
+                <Button variant="danger" onClick={cancel}>
+                  Cancelar reserva
+                </Button>
+              )}
             </div>
           )}
         </div>

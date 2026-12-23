@@ -37,6 +37,8 @@ export function PublicBookingCard({
           <div className="mt-2">
             {status === "CANCELADA" ? (
               <Badge tone="neutral">Cancelada</Badge>
+            ) : status === "PENDENTE_PAGAMENTO" ? (
+              <Badge tone="warn">Aguardando sinal</Badge>
             ) : isMensalista ? (
               <Badge tone="mens">Horário fixo</Badge>
             ) : (

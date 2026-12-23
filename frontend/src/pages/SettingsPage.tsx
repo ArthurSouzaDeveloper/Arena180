@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Copy, ExternalLink, Moon, Sun } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useFeedback } from "../context/FeedbackContext";
@@ -8,7 +8,11 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { ActivityLog, TeamSettings } from "../components/TeamSettings";
-import { ROLE_LABELS } from "../lib/format";
+import { errorMessage, formatPhone, ROLE_LABELS } from "../lib/format";
+import { api } from "../lib/api";
+import { ArenaSettings } from "../types";
+import { Checkbox, Input, Select } from "../components/ui/Field";
+import { Skeleton } from "../components/ui/Skeleton";
 
 export function SettingsPage() {
   const { quadra, user, can } = useAuth();
@@ -81,6 +85,8 @@ export function SettingsPage() {
         <p className="mt-4 text-xs text-ink-muted">Para mudar o nome ou o endereço da arena, fale com o suporte do Arena180.</p>
       </Card>
 
+      <ArenaRules editable={can("settings.manage")} />
+
       {can("users.manage") && <TeamSettings />}
       {can("audit.view") && <ActivityLog />}
 
@@ -109,5 +115,104 @@ export function SettingsPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+/** Contact phone shown to players and the deposit rule for players who often miss games. */
+function ArenaRules({ editable }: { editable: boolean }) {
+  const { toast } = useFeedback();
+  const [settings, setSettings] = useState<ArenaSettings | null>(null);
+  const [phone, setPhone] = useState("");
+  const [enabled, setEnabled] = useState(false);
+  const [after, setAfter] = useState(2);
+  const [percent, setPercent] = useState(50);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    api.get<ArenaSettings>("/arena").then((res) => {
+      setSettings(res.data);
+      setPhone(formatPhone(res.data.contactPhone));
+      setEnabled(res.data.noShowDepositAfter !== null);
+      setAfter(res.data.noShowDepositAfter ?? 2);
+      setPercent(res.data.noShowDepositPercent);
+    });
+  }, []);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await api.put<ArenaSettings>("/arena", {
+        contactPhone: phone.trim() || null,
+        noShowDepositAfter: enabled ? after : null,
+        noShowDepositPercent: percent,
+      });
+      setSettings(res.data);
+      toast("Configurações salvas");
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível salvar."), { tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Contato e faltas" description="Telefone que os clientes veem e o que acontece com quem falta sem avisar." />
+      {!settings ? (
+        <Skeleton className="h-32 w-full" />
+      ) : (
+        <form onSubmit={save} className="space-y-5">
+          <div className="max-w-sm">
+            <Input
+              label="WhatsApp ou telefone da arena"
+              type="tel"
+              placeholder="(11) 99999-9999"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              disabled={!editable}
+              hint="Aparece para o cliente quando ele precisa falar com a arena."
+            />
+          </div>
+          <div className="space-y-3 rounded-lg border border-line p-4">
+            <Checkbox
+              label={<span className="font-medium text-ink">Pedir sinal de quem falta muito</span>}
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+              disabled={!editable}
+            />
+            <p className="text-sm text-ink-muted">
+              A falta é marcada na agenda, depois do horário do jogo. Quem chegar ao limite ainda consegue reservar pelo link, mas o horário só fica
+              confirmado depois que pagar o sinal na arena. Se não pagar em até 2 horas, o horário é liberado sozinho.
+            </p>
+            {enabled && (
+              <div className="grid max-w-md gap-3 sm:grid-cols-2">
+                <Select label="A partir de" value={after} onChange={(e) => setAfter(Number(e.target.value))} disabled={!editable}>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 1 ? "1 falta" : `${n} faltas`} em 90 dias
+                    </option>
+                  ))}
+                </Select>
+                <Select label="Valor do sinal" value={percent} onChange={(e) => setPercent(Number(e.target.value))} disabled={!editable}>
+                  {[30, 50, 100].map((n) => (
+                    <option key={n} value={n}>
+                      {n === 100 ? "Valor inteiro do jogo" : `${n}% do valor do jogo`}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
+          </div>
+          {editable ? (
+            <Button type="submit" variant="primary" loading={saving}>
+              Salvar
+            </Button>
+          ) : (
+            <p className="text-xs text-ink-muted">Só o dono ou o gerente podem mudar essas regras.</p>
+          )}
+        </form>
+      )}
+    </Card>
   );
 }

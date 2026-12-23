@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CalendarClock, CalendarDays, Check, ChevronLeft, Repeat, Wallet } from "lucide-react";
+import { CalendarClock, CalendarDays, Check, ChevronLeft, Hourglass, Repeat, Wallet } from "lucide-react";
 import { api } from "../lib/api";
 import { Availability, Booking, MensalistaHours, MensalistaQuote, Subscription } from "../types";
 import { addDaysIso, errorMessage, formatDate, formatMoney, todayIso, WEEKDAYS, WEEKDAYS_SHORT } from "../lib/format";
@@ -240,15 +240,34 @@ export function PublicBookingPage() {
   // Confirmation screens
   if (confirmedBooking) {
     const cancelUrl = `/agendar/${slug}/cancelar/${confirmedBooking.id}?token=${confirmedBooking.cancelToken}`;
+    const deposit = confirmedBooking.depositRequired;
+    const contact = deposit?.contactPhone?.replace(/\D/g, "") ?? "";
     return (
       <PublicShell arenaName={arenaName}>
         <div className="text-center">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-ok-soft text-ok">
-            <Check className="h-8 w-8" />
+          <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${deposit ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"}`}>
+            {deposit ? <Hourglass className="h-8 w-8" /> : <Check className="h-8 w-8" />}
           </span>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight">Reserva confirmada</h1>
-          <p className="mt-1 text-sm text-ink-muted">Mostre esta tela na arena se precisar.</p>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight">{deposit ? "Horário reservado, falta o sinal" : "Reserva confirmada"}</h1>
+          <p className="mt-1 text-sm text-ink-muted">{deposit ? "Seu horário fica guardado enquanto você paga o sinal." : "Mostre esta tela na arena se precisar."}</p>
         </div>
+        {deposit && (
+          <div className="mt-6 rounded-xl border border-warn/40 bg-warn-soft p-4 text-sm text-ink">
+            <p>
+              Pague o sinal de <strong className="num">{formatMoney(deposit.amount)}</strong> na arena até{" "}
+              <strong className="num">
+                {new Date(deposit.holdExpiresAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+              </strong>
+              . Se não for pago até lá, o horário é liberado para outra pessoa.
+            </p>
+            <p className="mt-2 text-ink-muted">A arena pede sinal para quem faltou a outros jogos sem avisar.</p>
+            {contact.length >= 10 && (
+              <a href={`https://wa.me/55${contact}`} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 font-semibold text-brand underline">
+                Falar com a arena pelo WhatsApp
+              </a>
+            )}
+          </div>
+        )}
         <dl className="mb-4 mt-6 space-y-2.5 rounded-xl border border-line bg-surface-raised p-5 text-sm">
           {[
             ["Quadra", selectedCourt?.name],
@@ -265,9 +284,11 @@ export function PublicBookingPage() {
             <dt className="text-ink-muted">Valor</dt>
             <dd className="num font-bold">{formatMoney(confirmedBooking.totalPrice)}</dd>
           </div>
-          <p className="flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">
-            <Wallet className="h-4 w-4" /> Pagamento na arena, antes do jogo
-          </p>
+          {!deposit && (
+            <p className="flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-2 text-[13px] text-warn">
+              <Wallet className="h-4 w-4" /> Pagamento na arena, antes do jogo
+            </p>
+          )}
         </dl>
         <Alert tone="info">
           Guarde o link para cancelar até {CANCEL_HOURS} horas antes:{" "}

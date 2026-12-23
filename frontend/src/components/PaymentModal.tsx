@@ -52,7 +52,8 @@ export function PaymentModal({
     if (!bookingId) return;
     api.get<BookingPayments>(`/reservas/${bookingId}/pagamentos`).then((res) => {
       setData(res.data);
-      setAmount(res.data.remaining > 0 ? String(res.data.remaining) : "");
+      const suggested = res.data.depositDue ?? res.data.remaining;
+      setAmount(suggested > 0 ? String(suggested) : "");
     });
   }
 
@@ -117,6 +118,12 @@ export function PaymentModal({
               </div>
             ))}
           </div>
+
+          {data.depositDue !== null && data.depositDue > 0 && (
+            <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-ink">
+              Sinal pendente: <strong className="num">{formatMoney(data.depositDue)}</strong>. Ao receber o sinal, a reserva fica confirmada.
+            </p>
+          )}
 
           {data.payments.length > 0 && (
             <ul className="divide-y divide-line-soft rounded-lg border border-line text-sm">

@@ -64,6 +64,14 @@ function cellsFor(court: AgendaCourt, bookings: Booking[], isToday: boolean, isP
   return cells.sort((a, b) => a.start - b.start);
 }
 
+/** Colour of a booking on the grid: waiting for a deposit, no-show, mensalista or a regular game. */
+function bookingTone(b: { status: string; subscriptionId: string | null; noShowAt?: string | null }) {
+  if (b.status === "PENDENTE_PAGAMENTO") return { box: "border-dashed border-warn/60 bg-warn-soft", text: "text-warn", note: "aguardando sinal" };
+  if (b.noShowAt) return { box: "border-bad/30 bg-bad-soft", text: "text-bad", note: "faltou" };
+  if (b.subscriptionId) return { box: "border-mens/30 bg-mens-soft", text: "text-mens", note: "" };
+  return { box: "border-brand/30 bg-brand-soft", text: "text-brand", note: "" };
+}
+
 export function AgendaPage() {
   const { can } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -163,6 +171,7 @@ export function AgendaPage() {
         <div className="ml-auto hidden items-center gap-4 text-xs text-ink-muted md:flex">
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-brand/30 bg-brand-soft" />Avulsa</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-mens/30 bg-mens-soft" />Mensalista</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-dashed border-warn/60 bg-warn-soft" />Aguardando sinal</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-stripes border border-line" />Bloqueado</span>
         </div>
       </div>
@@ -220,23 +229,21 @@ export function AgendaPage() {
                     const style = { top: (cell.start - range.start) * PX_PER_MIN + 2, height: (cell.end - cell.start) * PX_PER_MIN - 4 };
                     if (cell.kind === "booking" && cell.booking) {
                       const b = cell.booking;
-                      const mens = Boolean(b.subscriptionId);
+                      const tone = bookingTone(b);
                       return (
                         <button
                           key={b.id}
                           onClick={() => setSelected(b)}
                           style={style}
-                          className={`absolute inset-x-1.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-shadow hover:shadow-md ${
-                            mens ? "border-mens/30 bg-mens-soft" : "border-brand/30 bg-brand-soft"
-                          }`}
+                          className={`absolute inset-x-1.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-shadow hover:shadow-md ${tone.box}`}
                         >
-                          <span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${mens ? "text-mens" : "text-brand"}`}>
+                          <span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${tone.text}`}>
                             <span className="truncate">{b.customerName}</span>
                             {(b.paidAmount ?? 0) >= Number(b.totalPrice) && <CircleCheck className="h-3.5 w-3.5 shrink-0 text-ok" aria-label="Pago" />}
                           </span>
                           <span className="num block text-[11px] text-ink-muted">
                             {b.startTime}–{b.endTime}
-                            {b.source === "BALCAO" ? " · balcão" : ""}
+                            {tone.note ? ` · ${tone.note}` : b.source === "BALCAO" ? " · balcão" : ""}
                           </span>
                         </button>
                       );
@@ -304,16 +311,20 @@ export function AgendaPage() {
                       {cell.kind === "booking" && cell.booking ? (
                         <button
                           onClick={() => setSelected(cell.booking!)}
-                          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${
-                            cell.booking.subscriptionId ? "border-mens/30 bg-mens-soft" : "border-brand/30 bg-brand-soft"
-                          }`}
+                          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${bookingTone(cell.booking).box}`}
                         >
                           <span className="num w-[52px] text-sm font-bold text-ink">{toTime(cell.start)}</span>
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-semibold text-ink">{cell.booking.customerName}</span>
                             <span className="num block text-xs text-ink-muted">
                               até {cell.booking.endTime}
-                              {cell.booking.subscriptionId ? " · mensalista" : cell.booking.source === "BALCAO" ? " · balcão" : ""}
+                              {bookingTone(cell.booking).note
+                                ? ` · ${bookingTone(cell.booking).note}`
+                                : cell.booking.subscriptionId
+                                  ? " · mensalista"
+                                  : cell.booking.source === "BALCAO"
+                                    ? " · balcão"
+                                    : ""}
                             </span>
                           </span>
                         </button>

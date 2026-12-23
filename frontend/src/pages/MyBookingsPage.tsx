@@ -119,7 +119,7 @@ export function MyBookingsPage() {
                     status={booking.status}
                     isMensalista={Boolean((booking as { subscriptionId?: string | null }).subscriptionId)}
                     footer={
-                      booking.status === "CONFIRMADA" && tab === "proximas" ? (
+                      booking.status !== "CANCELADA" && tab === "proximas" ? (
                         booking.cancellable ? (
                           <Button size="sm" variant="danger" loading={cancellingId === booking.id} onClick={() => cancel(booking.id)}>
                             Cancelar reserva

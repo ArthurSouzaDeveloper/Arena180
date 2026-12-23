@@ -162,6 +162,12 @@ function CustomerDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
         />
       ) : (
         <div className="space-y-6">
+          {detail.noShowCount > 0 && (
+            <div className={`rounded-lg px-3 py-2.5 text-sm ${detail.depositRequired ? "bg-warn-soft text-ink" : "bg-surface-sunken text-ink-soft"}`}>
+              <strong>{detail.noShowCount === 1 ? "1 falta" : `${detail.noShowCount} faltas`}</strong> nos últimos 90 dias.
+              {detail.depositRequired && " Para reservar pelo link, ele precisa pagar um sinal na arena."}
+            </div>
+          )}
           <div className={`grid gap-2 sm:gap-3 ${seesRevenue ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
             <div className="rounded-lg bg-surface-sunken px-3 py-2.5">
               <p className="text-xs text-ink-muted">Jogos feitos</p>
@@ -229,7 +235,7 @@ function CustomerDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
                       <span className="hidden min-w-0 flex-1 truncate text-ink-soft sm:block">{b.court.name}</span>
                     </span>
                     {seesRevenue && <span className="num hidden text-ink-soft sm:inline">{formatMoney(b.totalPrice)}</span>}
-                    {bookingStatusBadge(b.status, Boolean(b.subscriptionId))}
+                    {b.noShowAt ? <Badge tone="bad">Faltou</Badge> : bookingStatusBadge(b.status, Boolean(b.subscriptionId))}
                   </li>
                 ))}
               </ul>
@@ -367,6 +373,7 @@ export function CustomersPage() {
                           {initials(c.name)}
                         </span>
                         <span className="font-medium text-ink">{c.name}</span>
+                        {c.noShowCount > 0 && <Badge tone="bad">{c.noShowCount === 1 ? "1 falta" : `${c.noShowCount} faltas`}</Badge>}
                       </button>
                     </td>
                     <td className="num px-4 py-3 text-ink-soft">{formatPhone(c.phone)}</td>
@@ -387,7 +394,10 @@ export function CustomersPage() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold text-ink">{c.name}</span>
-                    <span className="num block text-[13px] text-ink-muted">{formatPhone(c.phone)}</span>
+                    <span className="num block text-[13px] text-ink-muted">
+                      {formatPhone(c.phone)}
+                      {c.noShowCount > 0 && <span className="text-bad"> · {c.noShowCount === 1 ? "1 falta" : `${c.noShowCount} faltas`}</span>}
+                    </span>
                   </span>
                   <span className="num text-right text-[13px] text-ink-muted">
                     {c.bookingsCount} {c.bookingsCount === 1 ? "reserva" : "reservas"}

@@ -21,6 +21,6 @@ export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; childr
 
 export function bookingStatusBadge(status: string, isMensalista = false) {
   if (status === "CANCELADA") return <Badge tone="neutral">Cancelada</Badge>;
-  if (status === "PENDENTE_PAGAMENTO") return <Badge tone="warn">Aguardando</Badge>;
+  if (status === "PENDENTE_PAGAMENTO") return <Badge tone="warn">Aguardando sinal</Badge>;
   return isMensalista ? <Badge tone="mens">Mensalista</Badge> : <Badge tone="ok">Confirmada</Badge>;
 }

@@ -130,7 +130,8 @@ export const customerService = {
         select: { id: true, courtId: true, weekday: true, startTime: true, endTime: true, status: true, pricePerOccurrence: true, court: { select: { name: true } } },
       }),
       prisma.booking.aggregate({
-        where: { customerId: id, status: "CONFIRMADA", date: { lte: new Date(brazilTodayIso()) } },
+        // A game the player missed doesn't count as played.
+        where: { customerId: id, status: "CONFIRMADA", noShowAt: null, date: { lte: new Date(brazilTodayIso()) } },
         _count: true,
         _sum: { totalPrice: true },
       }),
