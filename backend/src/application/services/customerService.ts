@@ -3,6 +3,7 @@ import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { normalizePhone } from "../../domain/phone";
 import { brazilTodayIso } from "../../domain/time";
+import { noShowService } from "./noShowService";
 import { Actor, auditService } from "./auditService";
 
 type Client = Prisma.TransactionClient | typeof prisma;
@@ -86,6 +87,7 @@ export const customerService = {
         })
       : [];
     const byId = new Map(stats.map((s) => [s.customerId, s]));
+    const noShows = await noShowService.countsFor(ids);
 
     return {
       total,
@@ -94,6 +96,7 @@ export const customerService = {
         return {
           ...c,
           bookingsCount: s?._count ?? 0,
+          noShowCount: noShows.get(c.id) ?? 0,
           totalSpent: Number(s?._sum.totalPrice ?? 0),
           lastBookingDate: s?._max.date ?? null,
         };
@@ -117,6 +120,7 @@ export const customerService = {
           totalPrice: true,
           status: true,
           subscriptionId: true,
+          noShowAt: true,
           court: { select: { name: true } },
         },
       }),
@@ -131,11 +135,17 @@ export const customerService = {
         _sum: { totalPrice: true },
       }),
     ]);
+    const [noShowCount, quadra] = await Promise.all([
+      noShowService.countsFor([id]).then((m) => m.get(id) ?? 0),
+      prisma.quadra.findUniqueOrThrow({ where: { id: quadraId }, select: { noShowDepositAfter: true } }),
+    ]);
     return {
       ...customer,
       bookings,
       subscriptions,
       stats: { playedCount: stats._count, totalSpent: Number(stats._sum.totalPrice ?? 0) },
+      noShowCount,
+      depositRequired: Boolean(quadra.noShowDepositAfter && noShowCount >= quadra.noShowDepositAfter),
     };
   },
 

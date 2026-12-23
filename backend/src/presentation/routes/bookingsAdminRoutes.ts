@@ -6,6 +6,7 @@ import { authMiddleware, ownerMiddleware, requirePermission } from "../middlewar
 import { actorFrom } from "../../application/services/auditService";
 import { can } from "../../domain/permissions";
 import { financeService } from "../../application/services/financeService";
+import { noShowService } from "../../application/services/noShowService";
 
 const router = Router();
 
@@ -91,6 +92,30 @@ router.put(
   asyncHandler(async (req, res) => {
     const data = z.object({ courtId: z.string().uuid(), date: dateSchema, startTime: timeSchema }).parse(req.body);
     res.json(await bookingService.reschedule(actorFrom(req), req.params.bookingId, data));
+  }),
+);
+
+router.post(
+  "/:bookingId/falta",
+  requirePermission("bookings.manage"),
+  asyncHandler(async (req, res) => {
+    res.json(await noShowService.mark(actorFrom(req), req.params.bookingId));
+  }),
+);
+
+router.delete(
+  "/:bookingId/falta",
+  requirePermission("bookings.manage"),
+  asyncHandler(async (req, res) => {
+    res.json(await noShowService.unmark(actorFrom(req), req.params.bookingId));
+  }),
+);
+
+router.post(
+  "/:bookingId/dispensar-sinal",
+  requirePermission("bookings.manage"),
+  asyncHandler(async (req, res) => {
+    res.json(await noShowService.waiveDeposit(actorFrom(req), req.params.bookingId));
   }),
 );
 

@@ -18,6 +18,7 @@ export const PERMISSIONS = {
   "audit.view": ["OWNER", "MANAGER"],
   "finance.manage": ["OWNER", "MANAGER"],
   "cash.operate": ["OWNER", "MANAGER", "RECEPTION"],
+  "settings.manage": ["OWNER", "MANAGER"],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

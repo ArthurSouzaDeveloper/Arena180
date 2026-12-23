@@ -28,6 +28,13 @@ model Quadra {
   /// so they don't show up as "a receber".
   financeStartDate DateTime @default(dbgenerated("CURRENT_DATE")) @map("finance_start_date") @db.Date
 
+  /// Phone or WhatsApp shown to players on the public page.
+  contactPhone         String? @map("contact_phone")
+  /// Players with this many no-shows in the last 90 days must pay a deposit
+  /// at the arena before an online booking is confirmed. Null turns it off.
+  noShowDepositAfter   Int?    @map("no_show_deposit_after")
+  noShowDepositPercent Int     @default(50) @map("no_show_deposit_percent")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -224,6 +231,9 @@ model Booking {
   source         BookingSource @default(ONLINE)
   notes          String?
   createdById    String?       @map("created_by_id")
+  /// Set when staff mark that the player didn't show up. The game is still owed.
+  noShowAt       DateTime?     @map("no_show_at")
+  noShowBy       String?       @map("no_show_by")
   createdAt      DateTime      @default(now())
 
   court        Court         @relation(fields: [courtId], references: [id], onDelete: Restrict)

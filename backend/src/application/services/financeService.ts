@@ -2,6 +2,7 @@ import { FinanceEntryType, PaymentMethod, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addDaysIso, brazilTodayIso, toBrazilDateTime } from "../../domain/time";
+import { noShowService } from "./noShowService";
 import { Actor, auditService } from "./auditService";
 import { openSessionId } from "./cashService";
 
@@ -71,7 +72,8 @@ export const financeService = {
       include: { court: { select: { name: true } } },
     });
     if (!booking) throw new NotFoundError("Reserva não encontrada");
-    if (booking.status !== "CONFIRMADA") throw new AppError("Só dá para receber de reservas confirmadas");
+    const awaitingDeposit = booking.status === "PENDENTE_PAGAMENTO" && booking.holdExpiresAt && booking.holdExpiresAt > new Date();
+    if (booking.status !== "CONFIRMADA" && !awaitingDeposit) throw new AppError("Só dá para receber de reservas confirmadas");
 
     return prisma.$transaction(
       async (tx) => {
@@ -103,6 +105,7 @@ export const financeService = {
           },
           tx,
         );
+        await noShowService.confirmIfDepositPaid(tx, bookingId);
         return payment;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -151,7 +154,7 @@ export const financeService = {
       }),
       prisma.booking.findMany({
         where: { court: { quadraId }, status: "CONFIRMADA", date: { gte: quadra.financeStartDate, lte: new Date(today) } },
-        select: { id: true, courtId: true, date: true, startTime: true, endTime: true, customerName: true, customerPhone: true, customerId: true, totalPrice: true, court: { select: { name: true } } },
+        select: { id: true, courtId: true, date: true, startTime: true, endTime: true, customerName: true, customerPhone: true, customerId: true, totalPrice: true, noShowAt: true, subscriptionId: true, court: { select: { name: true } } },
         orderBy: [{ date: "desc" }, { startTime: "desc" }],
       }),
     ]);

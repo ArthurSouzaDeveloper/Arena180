@@ -6,6 +6,7 @@ import { normalizePhone } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
 import { withPaidAmount } from "./financeService";
+import { noShowService } from "./noShowService";
 
 const CANCEL_MIN_HOURS_BEFORE = 24;
 
@@ -40,6 +41,9 @@ const BOOKING_ADMIN_SELECT = {
   customerId: true,
   source: true,
   notes: true,
+  noShowAt: true,
+  noShowBy: true,
+  holdExpiresAt: true,
 } satisfies Prisma.BookingSelect;
 
 async function findQuadraBySlug(slug: string) {
@@ -115,6 +119,8 @@ interface InsertBookingParams {
   source: "ONLINE" | "BALCAO";
   notes?: string | null;
   createdById?: string;
+  /** The player must pay this at the arena before the hold expires, or the slot is released. */
+  deposit?: { amount: number; holdExpiresAt: Date };
 }
 
 /**
@@ -156,7 +162,9 @@ async function insertBooking(p: InsertBookingParams) {
             customerPhone: p.customer.phone.trim(),
             customerId,
             totalPrice: p.totalPrice,
-            status: "CONFIRMADA",
+            status: p.deposit ? "PENDENTE_PAGAMENTO" : "CONFIRMADA",
+            depositAmount: p.deposit?.amount,
+            holdExpiresAt: p.deposit?.holdExpiresAt,
             source: p.source,
             notes: p.notes || null,
             createdById: p.createdById,
@@ -190,7 +198,7 @@ export const bookingService = {
         mensalistaHourlyRate: true,
       },
     });
-    return { arenaName: quadra.name, courts };
+    return { arenaName: quadra.name, contactPhone: quadra.contactPhone, courts };
   },
 
   async availability(quadraSlug: string, courtId: string, date: string) {
@@ -270,8 +278,9 @@ export const bookingService = {
     }
 
     const totalPrice = Number(court.hourlyRate) + (withExtraBlock ? Number(court.extraBlockPrice ?? 0) : 0);
+    const deposit = await noShowService.depositFor(quadra, input.customerPhone, totalPrice, toBrazilDateTime(input.date, input.startTime));
 
-    return insertBooking({
+    const booking = await insertBooking({
       quadraId: quadra.id,
       courtId,
       date: input.date,
@@ -280,12 +289,18 @@ export const bookingService = {
       totalPrice,
       customer: { name: input.customerName, phone: input.customerPhone },
       source: "ONLINE",
+      deposit: deposit ?? undefined,
     });
+    return {
+      ...booking,
+      depositRequired: deposit ? { amount: deposit.amount, holdExpiresAt: deposit.holdExpiresAt, contactPhone: quadra.contactPhone } : null,
+    };
   },
 
   async getByToken(quadraSlug: string, bookingId: string, token: string) {
     const booking = await findBookingByToken(quadraSlug, bookingId, token);
-    const cancellable = booking.status === "CONFIRMADA" && hoursUntilStart(booking) >= CANCEL_MIN_HOURS_BEFORE;
+    const cancellable =
+      booking.status === "PENDENTE_PAGAMENTO" || (booking.status === "CONFIRMADA" && hoursUntilStart(booking) >= CANCEL_MIN_HOURS_BEFORE);
     return { ...booking, cancellable, cancelMinHoursBefore: CANCEL_MIN_HOURS_BEFORE };
   },
 
@@ -327,7 +342,9 @@ export const bookingService = {
 
     return matches.map((booking) => ({
       ...booking,
-      cancellable: booking.status === "CONFIRMADA" && hoursUntilStart(booking) >= CANCEL_MIN_HOURS_BEFORE,
+      // A booking still waiting for its deposit can always be given up.
+      cancellable:
+        booking.status === "PENDENTE_PAGAMENTO" || (booking.status === "CONFIRMADA" && hoursUntilStart(booking) >= CANCEL_MIN_HOURS_BEFORE),
       cancelMinHoursBefore: CANCEL_MIN_HOURS_BEFORE,
     }));
   },

@@ -1,14 +1,20 @@
-import { Prisma } from "@prisma/client";
+import { PaymentMethod, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
 import { logger } from "../../infrastructure/logging/logger";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
+import { openSessionId } from "./cashService";
+import { METHOD_LABELS, paidByBooking } from "./financeService";
+import { normalizePhone } from "../../domain/phone";
 
 const log = logger.child({ component: "subscriptionService" });
 
 const CYCLE_DAYS = 30;
+const WEEKDAYS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+const money = (v: number) => Math.round(v * 100) / 100;
+const fmtMoney = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const EXTEND_HORIZON_DAYS = 60;
 
 const ACTIVE_BOOKING_STATUSES = ["CONFIRMADA", "PENDENTE_PAGAMENTO"] as const;
@@ -116,9 +122,15 @@ async function findActiveCourt(quadraId: string, courtId: string) {
   return court;
 }
 
-async function computeQuote(courtId: string, weekday: number, startTime: string) {
+async function computeQuote(
+  courtId: string,
+  weekday: number,
+  startTime: string,
+  opts: { from?: Date; price?: number } = {},
+) {
   const court = await prisma.court.findUnique({ where: { id: courtId } });
-  if (!court || !court.mensalistaHourlyRate) {
+  // Staff may set up a mensalista on any court; the public page only on courts with a mensalista price.
+  if (!court || (!court.mensalistaHourlyRate && opts.price === undefined)) {
     throw new AppError("Essa quadra não oferece assinatura mensalista");
   }
 
@@ -132,7 +144,7 @@ async function computeQuote(courtId: string, weekday: number, startTime: string)
     throw new AppError("Fora do horário de funcionamento da quadra");
   }
 
-  const today = todayBrazil();
+  const today = opts.from && opts.from > todayBrazil() ? opts.from : todayBrazil();
   const now = new Date();
   let dates = occurrenceDatesInWindow(weekday, today, CYCLE_DAYS);
   dates = dates.filter((d) => {
@@ -174,10 +186,84 @@ async function computeQuote(courtId: string, weekday: number, startTime: string)
     }
   }
 
-  const pricePerOccurrence = Number(court.mensalistaHourlyRate);
+  const pricePerOccurrence = opts.price ?? Number(court.mensalistaHourlyRate);
   const totalPrice = Math.round(pricePerOccurrence * dates.length * 100) / 100;
 
   return { court, hours, endTime, dates, pricePerOccurrence, totalPrice };
+}
+
+interface InsertSubscriptionParams {
+  quadraId: string;
+  courtId: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  dates: Date[];
+  pricePerOccurrence: number;
+  customer: { id?: string; name: string; phone: string };
+}
+
+/** Creates the subscription and its first cycle of games, all or nothing, re-checking every date. */
+async function insertSubscription(p: InsertSubscriptionParams) {
+  try {
+    return await prisma.$transaction(
+      async (tx) => {
+        for (const date of p.dates) {
+          const label = dateToIso(date).split("-").reverse().join("/");
+          const blocks = await tx.courtBlock.findMany({ where: { courtId: p.courtId, date } });
+          if (blocks.some((b) => !b.startTime || !b.endTime || overlaps(p.startTime, p.endTime, b.startTime, b.endTime))) {
+            throw new AppError(`Quadra indisponível em ${label}`);
+          }
+          const existing = await tx.booking.findMany({
+            where: { courtId: p.courtId, date, status: { in: [...ACTIVE_BOOKING_STATUSES] } },
+          });
+          if (existing.some((b) => overlaps(p.startTime, p.endTime, b.startTime, b.endTime))) {
+            throw new ConflictError(`O horário já está reservado em ${label}`);
+          }
+        }
+
+        const customerId = p.customer.id ?? (await customerService.linkByPhone(tx, p.quadraId, p.customer.name, p.customer.phone));
+
+        const created = await tx.subscription.create({
+          data: {
+            courtId: p.courtId,
+            customerId,
+            customerName: p.customer.name,
+            customerPhone: p.customer.phone,
+            weekday: p.weekday,
+            startTime: p.startTime,
+            endTime: p.endTime,
+            pricePerOccurrence: p.pricePerOccurrence,
+            status: "ATIVA",
+            cycleStartDate: p.dates[0],
+          },
+        });
+
+        await tx.booking.createMany({
+          data: p.dates.map((date) => ({
+            courtId: p.courtId,
+            date,
+            startTime: p.startTime,
+            endTime: p.endTime,
+            customerName: p.customer.name,
+            customerPhone: p.customer.phone,
+            totalPrice: p.pricePerOccurrence,
+            status: "CONFIRMADA" as const,
+            subscriptionId: created.id,
+            customerId,
+          })),
+        });
+
+        return created;
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+      throw new ConflictError("Um dos horários do ciclo acabou de ser reservado. Tente novamente.");
+    }
+    throw err;
+  }
 }
 
 export const subscriptionService = {
@@ -219,75 +305,16 @@ export const subscriptionService = {
       input.startTime,
     );
 
-    let subscription;
-    try {
-      subscription = await prisma.$transaction(
-        async (tx) => {
-          for (const date of dates) {
-            const fullDayBlock = await tx.courtBlock.findFirst({ where: { courtId, date, startTime: null } });
-            if (fullDayBlock) {
-              throw new AppError("Quadra indisponível em uma das datas do ciclo");
-            }
-            const partialBlocks = await tx.courtBlock.findMany({
-              where: { courtId, date, startTime: { not: null } },
-            });
-            const blockConflict = partialBlocks.some((b) =>
-              overlaps(input.startTime, endTime, b.startTime!, b.endTime!),
-            );
-            if (blockConflict) {
-              throw new AppError("Horário indisponível em uma das datas do ciclo");
-            }
-            const existing = await tx.booking.findMany({
-              where: { courtId, date, status: { in: [...ACTIVE_BOOKING_STATUSES] } },
-            });
-            const conflict = existing.some((b) => overlaps(input.startTime, endTime, b.startTime, b.endTime));
-            if (conflict) {
-              throw new ConflictError("Um dos horários do ciclo acabou de ser reservado. Tente novamente.");
-            }
-          }
-
-          const customerId = await customerService.linkByPhone(tx, quadra.id, input.customerName, input.customerPhone);
-
-          const created = await tx.subscription.create({
-            data: {
-              courtId,
-              customerId,
-              customerName: input.customerName,
-              customerPhone: input.customerPhone,
-              weekday: input.weekday,
-              startTime: input.startTime,
-              endTime,
-              pricePerOccurrence,
-              status: "ATIVA",
-              cycleStartDate: dates[0],
-            },
-          });
-
-          await tx.booking.createMany({
-            data: dates.map((date) => ({
-              courtId,
-              date,
-              startTime: input.startTime,
-              endTime,
-              customerName: input.customerName,
-              customerPhone: input.customerPhone,
-              totalPrice: pricePerOccurrence,
-              status: "CONFIRMADA",
-              subscriptionId: created.id,
-              customerId,
-            })),
-          });
-
-          return created;
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
-    } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
-        throw new ConflictError("Um dos horários do ciclo acabou de ser reservado. Tente novamente.");
-      }
-      throw err;
-    }
+    const subscription = await insertSubscription({
+      quadraId: quadra.id,
+      courtId,
+      weekday: input.weekday,
+      startTime: input.startTime,
+      endTime,
+      dates,
+      pricePerOccurrence,
+      customer: { name: input.customerName, phone: input.customerPhone },
+    });
 
     return { ...subscription, dates: dates.map(dateToIso), totalPrice };
   },
@@ -380,6 +407,209 @@ export const subscriptionService = {
       summary: `Cancelou o horário fixo de ${subscription.customerName} em ${court.name}`,
     });
     return result;
+  },
+
+  async adminCancelById(actor: Actor, subscriptionId: string) {
+    const sub = await prisma.subscription.findFirst({ where: { id: subscriptionId, court: { quadraId: actor.quadraId } } });
+    if (!sub) throw new NotFoundError("Mensalista não encontrado");
+    if (sub.status === "CANCELADA") throw new AppError("Esse horário fixo já está cancelado");
+    return this.adminCancel(actor, sub.courtId, sub.id);
+  },
+
+  /** Every active mensalista of the arena, with what they owe in the given month (YYYY-MM). */
+  async overview(quadraId: string, month: string) {
+    const from = new Date(`${month}-01`);
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
+    const today = todayBrazil();
+    const subs = await prisma.subscription.findMany({
+      where: { court: { quadraId }, status: "ATIVA" },
+      include: { court: { select: { name: true } } },
+      orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
+    });
+    const bookings = await prisma.booking.findMany({
+      where: { subscriptionId: { in: subs.map((s) => s.id) }, status: "CONFIRMADA", date: { gte: from, lte: to } },
+      select: { id: true, subscriptionId: true, date: true, totalPrice: true, noShowAt: true },
+    });
+    const next = await prisma.booking.groupBy({
+      by: ["subscriptionId"],
+      where: { subscriptionId: { in: subs.map((s) => s.id) }, status: "CONFIRMADA", date: { gte: today } },
+      _min: { date: true },
+    });
+    const nextBySub = new Map(next.map((n) => [n.subscriptionId, n._min.date]));
+    const paid = await paidByBooking(bookings.map((b) => b.id));
+
+    const rows = subs.map((sub) => {
+      const mine = bookings.filter((b) => b.subscriptionId === sub.id);
+      const total = money(mine.reduce((acc, b) => acc + Number(b.totalPrice), 0));
+      const paidAmount = money(mine.reduce((acc, b) => acc + (paid.get(b.id) ?? 0), 0));
+      return {
+        id: sub.id,
+        courtId: sub.courtId,
+        courtName: sub.court.name,
+        customerId: sub.customerId,
+        customerName: sub.customerName,
+        customerPhone: sub.customerPhone,
+        weekday: sub.weekday,
+        startTime: sub.startTime,
+        endTime: sub.endTime,
+        pricePerOccurrence: Number(sub.pricePerOccurrence),
+        createdAt: sub.createdAt,
+        games: mine.length,
+        noShows: mine.filter((b) => b.noShowAt).length,
+        total,
+        paid: paidAmount,
+        remaining: money(total - paidAmount),
+        nextDate: nextBySub.get(sub.id) ? dateToIso(nextBySub.get(sub.id)!) : null,
+      };
+    });
+    return {
+      month,
+      subscriptions: rows,
+      totals: {
+        active: rows.length,
+        expected: money(rows.reduce((a, r) => a + r.total, 0)),
+        paid: money(rows.reduce((a, r) => a + r.paid, 0)),
+        remaining: money(rows.reduce((a, r) => a + r.remaining, 0)),
+      },
+    };
+  },
+
+  /** A fixed weekly game set up by staff. */
+  async adminCreate(
+    actor: Actor,
+    opts: { canSetPrice: boolean },
+    input: {
+      courtId: string;
+      weekday: number;
+      startTime: string;
+      startDate?: string;
+      customerId?: string;
+      customerName?: string;
+      customerPhone?: string;
+      price?: number;
+    },
+  ) {
+    const court = await prisma.court.findFirst({ where: { id: input.courtId, quadraId: actor.quadraId, archivedAt: null, active: true } });
+    if (!court) throw new NotFoundError("Quadra não encontrada");
+
+    let customer: { id?: string; name: string; phone: string };
+    if (input.customerId) {
+      const found = await prisma.customer.findFirst({ where: { id: input.customerId, quadraId: actor.quadraId, anonymizedAt: null } });
+      if (!found) throw new NotFoundError("Cliente não encontrado");
+      customer = { id: found.id, name: found.name, phone: found.phone ?? "" };
+    } else {
+      const name = input.customerName?.trim();
+      if (!name || name.length < 2) throw new AppError("Informe o nome do cliente");
+      const phone = normalizePhone(input.customerPhone);
+      if (phone.length < 10) throw new AppError("Informe o telefone do mensalista com DDD");
+      customer = { name, phone };
+    }
+
+    const defaultPrice = Number(court.mensalistaHourlyRate ?? court.hourlyRate);
+    const price = opts.canSetPrice && input.price !== undefined ? input.price : defaultPrice;
+    const from = input.startDate ? new Date(input.startDate) : undefined;
+    const { dates, endTime } = await computeQuote(court.id, input.weekday, input.startTime, { from, price });
+
+    const subscription = await insertSubscription({
+      quadraId: actor.quadraId,
+      courtId: court.id,
+      weekday: input.weekday,
+      startTime: input.startTime,
+      endTime,
+      dates,
+      pricePerOccurrence: price,
+      customer,
+    });
+    await auditService.record(actor, {
+      action: "subscription.create",
+      entity: "subscription",
+      entityId: subscription.id,
+      summary: `Cadastrou ${customer.name} como mensalista em ${court.name}, ${WEEKDAYS[input.weekday]} às ${input.startTime}`,
+    });
+    return { ...subscription, dates: dates.map(dateToIso) };
+  },
+
+  /** Changes the price per game. Games already paid, even partly, keep their old price. */
+  async updatePrice(actor: Actor, subscriptionId: string, price: number) {
+    const sub = await prisma.subscription.findFirst({
+      where: { id: subscriptionId, court: { quadraId: actor.quadraId } },
+      include: { court: { select: { name: true } } },
+    });
+    if (!sub) throw new NotFoundError("Mensalista não encontrado");
+    if (sub.status !== "ATIVA") throw new AppError("Esse horário fixo não está ativo");
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.subscription.update({ where: { id: sub.id }, data: { pricePerOccurrence: price } });
+      const changed = await tx.booking.updateMany({
+        where: { subscriptionId: sub.id, status: "CONFIRMADA", date: { gte: todayBrazil() }, payments: { none: { voidedAt: null } } },
+        data: { totalPrice: price },
+      });
+      await auditService.record(
+        actor,
+        {
+          action: "subscription.price",
+          entity: "subscription",
+          entityId: sub.id,
+          summary: `Mudou o valor por jogo de ${sub.customerName} de ${fmtMoney(Number(sub.pricePerOccurrence))} para ${fmtMoney(price)}`,
+        },
+        tx,
+      );
+      return { ...updated, bookingsUpdated: changed.count };
+    });
+  },
+
+  /** Receives everything still owed for one month in one go, one payment per game. */
+  async receiveMonth(actor: Actor, subscriptionId: string, input: { month: string; method: PaymentMethod }) {
+    const sub = await prisma.subscription.findFirst({ where: { id: subscriptionId, court: { quadraId: actor.quadraId } } });
+    if (!sub) throw new NotFoundError("Mensalista não encontrado");
+    const from = new Date(`${input.month}-01`);
+    const to = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0));
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const games = await tx.booking.findMany({
+            where: { subscriptionId: sub.id, status: "CONFIRMADA", date: { gte: from, lte: to } },
+            select: { id: true, totalPrice: true, payments: { where: { voidedAt: null }, select: { amount: true } } },
+          });
+          const cashSessionId = await openSessionId(tx, actor.quadraId);
+          let total = 0;
+          for (const g of games) {
+            const remaining = money(Number(g.totalPrice) - g.payments.reduce((a, p) => a + Number(p.amount), 0));
+            if (remaining <= 0) continue;
+            total = money(total + remaining);
+            await tx.payment.create({
+              data: {
+                quadraId: actor.quadraId,
+                bookingId: g.id,
+                amount: remaining,
+                method: input.method,
+                notes: `Mensalidade ${input.month.split("-").reverse().join("/")}`,
+                cashSessionId,
+                receivedById: actor.userId,
+                receivedBy: actor.userName,
+              },
+            });
+          }
+          if (total === 0) throw new AppError("Esse mês já está pago");
+          await auditService.record(
+            actor,
+            {
+              action: "payment.create",
+              entity: "subscription",
+              entityId: sub.id,
+              summary: `Recebeu ${fmtMoney(total)} (${METHOD_LABELS[input.method]}) da mensalidade de ${sub.customerName}, ${input.month.split("-").reverse().join("/")}`,
+            },
+            tx,
+          );
+          return { received: total };
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2034") {
+        throw new ConflictError("Outro pagamento foi registrado ao mesmo tempo. Confira e tente de novo.");
+      }
+      throw err;
+    }
   },
 
   async extendOccurrences() {
