@@ -74,6 +74,18 @@ jobs:
           rm -f /tmp/k
           echo "Chave SSH válida"
 
+      # scp only adds and overwrites files: a file deleted from the repo stays
+      # on the server and still goes into the Docker build. The code folders
+      # are cleared first. Data is safe: the database and uploads live in
+      # Docker volumes, and backups/ and .env.prod are not touched.
+      - name: Clear old code on the server
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ env.SSH_KEY }}
+          script: rm -rf /opt/gestquadra/backend /opt/gestquadra/frontend
+
       - name: Copy project files to server
         uses: appleboy/scp-action@v1
         with:
