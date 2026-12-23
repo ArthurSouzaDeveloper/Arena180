@@ -53,27 +53,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Says what is wrong with the SSH key secret without printing it:
-      # the deploy action silently skips a key it can't read.
-      - name: Check SSH key secret
+      # VPS_SSH_KEY can hold the private key as is, or as one line of base64.
+      # Pasting into the GitHub form on Windows can lose the line breaks, and
+      # the deploy actions silently skip a key they can't read, so the key is
+      # normalised and checked here, without ever printing it.
+      - name: Prepare SSH key
         env:
           KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
           if [ -z "$KEY" ]; then echo "::error::O segredo VPS_SSH_KEY está vazio ou não existe em Repository secrets"; exit 1; fi
-          printf '%s\n' "$KEY" | head -1
-          printf '%s\n' "$KEY" | tail -1
-          echo "linhas: $(printf '%s\n' "$KEY" | wc -l)"
-          if printf '%s' "$KEY" | grep -q $'\r'; then echo "tem quebras de linha do Windows (CRLF)"; fi
-          printf '%s\n' "$KEY" | tr -d '\r' > /tmp/k && chmod 600 /tmp/k
-          ssh-keygen -y -P "" -f /tmp/k > /dev/null && echo "chave válida" || echo "::error::A chave não pôde ser lida (incompleta ou com senha)"
+          if printf '%s' "$KEY" | grep -q -- "-----BEGIN"; then
+            printf '%s\n' "$KEY" | tr -d '\r' > /tmp/k
+          else
+            printf '%s' "$KEY" | tr -d '\r\n ' | base64 -d > /tmp/k 2>/dev/null || { echo "::error::VPS_SSH_KEY não é uma chave nem base64 válido"; exit 1; }
+          fi
+          chmod 600 /tmp/k
+          ssh-keygen -y -P "" -f /tmp/k > /dev/null || { echo "::error::A chave não pôde ser lida (incompleta ou com senha)"; rm -f /tmp/k; exit 1; }
+          while IFS= read -r line; do [ -n "$line" ] && echo "::add-mask::$line"; done < /tmp/k
+          { echo "SSH_KEY<<KEY_END"; cat /tmp/k; echo "KEY_END"; } >> "$GITHUB_ENV"
           rm -f /tmp/k
+          echo "Chave SSH válida"
 
       - name: Copy project files to server
         uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           source: "backend,frontend,ops,docker-compose.prod.yml"
           target: "/opt/gestquadra"
           strip_components: 0
@@ -92,7 +98,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           envs: POSTGRES_PASSWORD,JWT_SECRET,PUBLIC_ORIGIN,API_ORIGIN,TOKEN_ENCRYPTION_KEY
           script: |
             set -e
@@ -205,7 +211,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           envs: SUPERADMIN_NAME,SUPERADMIN_EMAIL,SUPERADMIN_PASSWORD,ARENA_NAME,ARENA_SLUG,ARENA_ADMIN_NAME,ARENA_ADMIN_EMAIL,ARENA_ADMIN_PASSWORD
           script: |
             set -e
@@ -245,7 +251,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           script: |
             set -e
 
@@ -273,7 +279,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           script: |
             set -e
             cd /opt/gestquadra
@@ -308,7 +314,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           envs: RESET_EMAIL,RESET_PASSWORD
           script: |
             set -e
@@ -342,7 +348,7 @@ jobs:
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
+          key: ${{ env.SSH_KEY }}
           script: |
             set -e
             cd /opt/gestquadra
