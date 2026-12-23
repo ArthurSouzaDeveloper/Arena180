@@ -15,7 +15,7 @@ export function CancelBookingPage() {
   const { slug, bookingId } = useParams<{ slug: string; bookingId: string }>();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
-  const { arenaName } = usePublicArena(slug);
+  const { arenaName, brand } = usePublicArena(slug);
   const [booking, setBooking] = useState<BookingWithCourt | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function CancelBookingPage() {
   }
 
   return (
-    <PublicShell arenaName={arenaName} subtitle="Cancelar reserva" backTo={`/agendar/${slug}`}>
+    <PublicShell arenaName={arenaName} brand={brand} privacyTo={`/agendar/${slug}/privacidade`} subtitle="Cancelar reserva" backTo={`/agendar/${slug}`}>
       {loading ? (
         <Skeleton className="h-32" />
       ) : cancelled ? (

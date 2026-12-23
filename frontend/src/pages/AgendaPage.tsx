@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Ban, CalendarPlus, CircleCheck, ChevronLeft, ChevronRight, Plus, SquareDashedBottom } from "lucide-react";
+import { Ban, CalendarPlus, CircleCheck, ChevronLeft, ChevronRight, Plus, SquareDashedBottom, Tv } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { AgendaCourt, AgendaDay } from "../types";
@@ -142,11 +142,16 @@ export function AgendaPage() {
           </span>
         }
         actions={
-          canBook && courts.length > 0 ? (
-            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => openQuick()}>
-              Nova reserva
-            </Button>
-          ) : undefined
+          <>
+            <Link to="/tv" title="Mostra os jogos de hoje numa TV da recepção">
+              <Button icon={<Tv className="h-4 w-4" />}>Modo TV</Button>
+            </Link>
+            {canBook && courts.length > 0 && (
+              <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => openQuick()}>
+                Nova reserva
+              </Button>
+            )}
+          </>
         }
       />
 

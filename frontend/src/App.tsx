@@ -3,6 +3,8 @@ import { TournamentsPage } from "./pages/TournamentsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { CommunicationPage } from "./pages/CommunicationPage";
 import { MensalistasPage } from "./pages/MensalistasPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
+import { TvPage } from "./pages/TvPage";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -33,11 +35,13 @@ export default function App() {
       <Route path="/agendar/:slug" element={<PublicBookingPage />} />
       <Route path="/agendar/:slug/cancelar/:bookingId" element={<CancelBookingPage />} />
       <Route path="/agendar/:slug/minhas-reservas" element={<MyBookingsPage />} />
+      <Route path="/agendar/:slug/privacidade" element={<PrivacyPage />} />
       <Route path="/agendar/:slug/mensalista/:subscriptionId/cancelar" element={<CancelSubscriptionPage />} />
       <Route element={<SuperadminRoute />}>
         <Route path="/superadmin" element={<SuperadminPage />} />
       </Route>
       <Route element={<ProtectedRoute />}>
+        <Route path="/tv" element={<TvPage />} />
         <Route element={<Layout />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/produtos" element={<RequirePermission permission="products.manage"><ProductsPage /></RequirePermission>} />

@@ -98,6 +98,13 @@ export interface ArenaSettings {
   contactPhone: string | null;
   noShowDepositAfter: number | null;
   noShowDepositPercent: number;
+  logoUrl: string | null;
+  coverUrl: string | null;
+  brandColor: string | null;
+  about: string | null;
+  address: string | null;
+  instagram: string | null;
+  privacyEmail: string | null;
 }
 
 export interface MensalistaRow {
@@ -339,6 +346,7 @@ export interface PublicCourt {
 export interface PublicCourtsResponse {
   arenaName: string;
   contactPhone: string | null;
+  brand: import("../lib/brand").ArenaBrand;
   courts: PublicCourt[];
 }
 

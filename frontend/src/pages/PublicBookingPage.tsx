@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { Availability, Booking, MensalistaHours, MensalistaQuote, Subscription } from "../types";
 import { addDaysIso, errorMessage, formatDate, formatMoney, todayIso, WEEKDAYS, WEEKDAYS_SHORT } from "../lib/format";
 import { usePublicArena } from "../lib/useArena";
-import { PublicShell, StickyBar } from "../components/PublicShell";
+import { ArenaIntro, PublicShell, StickyBar } from "../components/PublicShell";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Field";
 import { Alert } from "../components/ui/Alert";
@@ -31,7 +31,7 @@ function Chip({ active, children, onClick, label }: { active: boolean; children:
       aria-pressed={active}
       aria-label={label}
       className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${
-        active ? "border-navy bg-navy text-white" : "border-line-strong bg-surface-raised text-ink hover:border-ink-faint"
+        active ? "border-brand bg-brand text-brand-on" : "border-line-strong bg-surface-raised text-ink hover:border-ink-faint"
       }`}
     >
       {children}
@@ -40,6 +40,7 @@ function Chip({ active, children, onClick, label }: { active: boolean; children:
 }
 
 function CustomerFields({
+  privacyTo,
   name,
   phone,
   consent,
@@ -47,6 +48,7 @@ function CustomerFields({
   onPhone,
   onConsent,
 }: {
+  privacyTo: string;
   name: string;
   phone: string;
   consent: boolean;
@@ -77,7 +79,13 @@ function CustomerFields({
       </div>
       <label className="flex cursor-pointer items-start gap-3 text-sm text-ink-soft">
         <input type="checkbox" required checked={consent} onChange={(e) => onConsent(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
-        <span>Li a política da arena e autorizo o uso do meu nome e celular para esta reserva.</span>
+        <span>
+          Li a política da arena e o{" "}
+          <a href={privacyTo} target="_blank" rel="noreferrer" className="font-semibold text-brand underline">
+            aviso de privacidade
+          </a>
+          , e autorizo o uso do meu nome e celular para esta reserva.
+        </span>
       </label>
     </div>
   );
@@ -85,7 +93,8 @@ function CustomerFields({
 
 export function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { arenaName, courts, notFound } = usePublicArena(slug);
+  const { arenaName, brand, contactPhone, courts, notFound } = usePublicArena(slug);
+  const shell = { arenaName, brand, privacyTo: `/agendar/${slug}/privacidade` };
   const [mode, setMode] = useState<"AVULSO" | "MENSALISTA">("AVULSO");
   const [courtId, setCourtId] = useState("");
   const [date, setDate] = useState(todayIso());
@@ -193,6 +202,7 @@ export function PublicBookingPage() {
           withExtraBlock,
           customerName,
           customerPhone,
+          acceptedPrivacy: consent,
         });
         setConfirmedBooking(res.data);
       } else {
@@ -201,6 +211,7 @@ export function PublicBookingPage() {
           startTime: mensalistaStart,
           customerName,
           customerPhone,
+          acceptedPrivacy: consent,
         });
         setConfirmedSubscription(res.data);
       }
@@ -243,7 +254,7 @@ export function PublicBookingPage() {
     const deposit = confirmedBooking.depositRequired;
     const contact = deposit?.contactPhone?.replace(/\D/g, "") ?? "";
     return (
-      <PublicShell arenaName={arenaName}>
+      <PublicShell {...shell}>
         <div className="text-center">
           <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${deposit ? "bg-warn-soft text-warn" : "bg-ok-soft text-ok"}`}>
             {deposit ? <Hourglass className="h-8 w-8" /> : <Check className="h-8 w-8" />}
@@ -311,7 +322,7 @@ export function PublicBookingPage() {
   if (confirmedSubscription) {
     const cancelUrl = `/agendar/${slug}/mensalista/${confirmedSubscription.id}/cancelar?token=${confirmedSubscription.cancelToken}`;
     return (
-      <PublicShell arenaName={arenaName}>
+      <PublicShell {...shell}>
         <div className="text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mens-soft text-mens">
             <Repeat className="h-7 w-7" />
@@ -341,7 +352,7 @@ export function PublicBookingPage() {
   // Step 2: customer details
   if (step === "dados") {
     return (
-      <PublicShell arenaName={arenaName} subtitle="Seus dados">
+      <PublicShell {...shell} subtitle="Seus dados">
         <button type="button" onClick={() => setStep("escolha")} className="mb-4 flex items-center gap-1 text-sm font-semibold text-brand">
           <ChevronLeft className="h-4 w-4" /> Trocar horário
         </button>
@@ -355,7 +366,7 @@ export function PublicBookingPage() {
         </div>
         <form id="customer-form" onSubmit={submit} className="space-y-4">
           {error && <Alert tone="error">{error}</Alert>}
-          <CustomerFields name={customerName} phone={customerPhone} consent={consent} onName={setCustomerName} onPhone={setCustomerPhone} onConsent={setConsent} />
+          <CustomerFields privacyTo={shell.privacyTo} name={customerName} phone={customerPhone} consent={consent} onName={setCustomerName} onPhone={setCustomerPhone} onConsent={setConsent} />
         </form>
         <StickyBar>
           <Button type="submit" form="customer-form" variant="primary" loading={submitting} disabled={!consent} className="h-12 w-full text-[15px]">
@@ -368,7 +379,8 @@ export function PublicBookingPage() {
 
   // Step 1: choose
   return (
-    <PublicShell arenaName={arenaName} subtitle={subtitle}>
+    <PublicShell {...shell} subtitle={subtitle}>
+      <ArenaIntro brand={brand} contactPhone={contactPhone} />
       {courts === null ? (
         <div className="space-y-4">
           <Skeleton className="h-10 w-2/3" />

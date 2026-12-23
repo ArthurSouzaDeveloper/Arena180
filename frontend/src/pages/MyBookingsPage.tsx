@@ -14,7 +14,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 
 export function MyBookingsPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { arenaName } = usePublicArena(slug);
+  const { arenaName, brand } = usePublicArena(slug);
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export function MyBookingsPage() {
   const list = tab === "proximas" ? upcoming : past;
 
   return (
-    <PublicShell arenaName={arenaName} subtitle="Minhas reservas" backTo={`/agendar/${slug}`}>
+    <PublicShell arenaName={arenaName} brand={brand} privacyTo={`/agendar/${slug}/privacidade`} subtitle="Minhas reservas" backTo={`/agendar/${slug}`}>
       <form onSubmit={search} className="space-y-3">
         <Input
           label="Celular usado na reserva"

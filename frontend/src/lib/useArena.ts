@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { PublicCourt } from "../types";
+import { ArenaBrand } from "./brand";
 
-/** Public data of an arena (name and bookable courts) for the customer pages. */
+/** Public data of an arena (name, brand and bookable courts) for the customer pages. */
 export function usePublicArena(slug?: string) {
   const [arenaName, setArenaName] = useState<string | null>(null);
+  const [brand, setBrand] = useState<ArenaBrand | null>(null);
+  const [contactPhone, setContactPhone] = useState<string | null>(null);
   const [courts, setCourts] = useState<PublicCourt[] | null>(null);
   const [notFound, setNotFound] = useState(false);
 
@@ -14,10 +17,13 @@ export function usePublicArena(slug?: string) {
       .get(`/booking/${slug}/courts`)
       .then((res) => {
         setArenaName(res.data.arenaName);
+        setBrand(res.data.brand ?? null);
+        setContactPhone(res.data.contactPhone ?? null);
         setCourts(res.data.courts);
+        if (res.data.arenaName) document.title = `${res.data.arenaName} · Reservas`;
       })
       .catch(() => setNotFound(true));
   }, [slug]);
 
-  return { arenaName, courts, notFound };
+  return { arenaName, brand, contactPhone, courts, notFound };
 }

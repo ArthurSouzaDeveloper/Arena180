@@ -24,3 +24,7 @@ api.interceptors.response.use(
     return Promise.reject(error);
   },
 );
+
+/** Where uploaded images (logos, photos) are served from: the API host without "/api". */
+export const filesBaseUrl = (import.meta.env.VITE_API_URL ?? "http://localhost:4000/api").replace(/\/api\/?$/, "");
+export const fileUrl = (path: string | null | undefined) => (path ? `${filesBaseUrl}${path}` : undefined);

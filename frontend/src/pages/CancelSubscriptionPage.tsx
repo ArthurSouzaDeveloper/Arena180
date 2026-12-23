@@ -15,7 +15,7 @@ export function CancelSubscriptionPage() {
   const { slug, subscriptionId } = useParams<{ slug: string; subscriptionId: string }>();
   const [searchParams] = useSearchParams();
   const token = searchParams.get("token") ?? "";
-  const { arenaName } = usePublicArena(slug);
+  const { arenaName, brand } = usePublicArena(slug);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function CancelSubscriptionPage() {
   }
 
   return (
-    <PublicShell arenaName={arenaName} subtitle="Horário fixo" backTo={`/agendar/${slug}`}>
+    <PublicShell arenaName={arenaName} brand={brand} privacyTo={`/agendar/${slug}/privacidade`} subtitle="Horário fixo" backTo={`/agendar/${slug}`}>
       {loading ? (
         <Skeleton className="h-32" />
       ) : cancelled ? (
