@@ -1,0 +1,27 @@
+name: Monitoramento
+
+# Checks every 15 minutes that the production API answers and can reach its
+# database. A failed run makes GitHub e-mail the repository owner.
+# Scheduled workflows only run from the repository's default branch.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: API e banco respondendo
+        env:
+          API_ORIGIN: ${{ secrets.API_ORIGIN }}
+        run: |
+          for attempt in 1 2 3; do
+            if curl -fsS --max-time 15 "$API_ORIGIN/api/health" | grep -q '"ok"'; then
+              echo "Arena180 no ar."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::Arena180 não respondeu em $API_ORIGIN/api/health"
+          exit 1

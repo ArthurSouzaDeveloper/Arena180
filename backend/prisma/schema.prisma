@@ -1,0 +1,715 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Quadra {
+  id                     String  @id @default(uuid())
+  name                   String
+  slug                   String  @unique
+  active                 Boolean @default(true)
+  mercadoPagoAccessToken String? @map("mercado_pago_access_token")
+  allowDepositPayment    Boolean @default(true) @map("allow_deposit_payment")
+  allowFullPayment       Boolean @default(false) @map("allow_full_payment")
+
+  whatsappAccessToken       String? @map("whatsapp_access_token")
+  whatsappPhoneNumberId     String? @map("whatsapp_phone_number_id")
+  adminNotificationPhone    String? @map("admin_notification_phone")
+  notifyBookingConfirmation Boolean @default(true) @map("notify_booking_confirmation")
+  notifyBookingReminder     Boolean @default(true) @map("notify_booking_reminder")
+  notifyMensalistaRenewal   Boolean @default(true) @map("notify_mensalista_renewal")
+  notifyNewAvulsaBooking    Boolean @default(true) @map("notify_new_avulsa_booking")
+
+  /// Bookings played before this day were never tracked as paid or unpaid,
+  /// so they don't show up as "a receber".
+  financeStartDate DateTime @default(dbgenerated("CURRENT_DATE")) @map("finance_start_date") @db.Date
+
+  /// Phone or WhatsApp shown to players on the public page.
+  contactPhone         String? @map("contact_phone")
+  /// Players with this many no-shows in the last 90 days must pay a deposit
+  /// at the arena before an online booking is confirmed. Null turns it off.
+  noShowDepositAfter   Int?    @map("no_show_deposit_after")
+  noShowDepositPercent Int     @default(50) @map("no_show_deposit_percent")
+  /// The arena's own wording for WhatsApp messages; missing keys use the defaults.
+  messageTemplates     Json?   @map("message_templates")
+
+  /// The arena's brand on its public page.
+  logoUrl      String? @map("logo_url")
+  coverUrl     String? @map("cover_url")
+  /// "#RRGGBB"; null keeps the Arena180 blue.
+  brandColor   String? @map("brand_color")
+  about        String?
+  address      String?
+  instagram    String?
+  /// E-mail the arena answers LGPD requests on (shown on the privacy notice).
+  privacyEmail String? @map("privacy_email")
+
+  /// Arena180's own charge to the arena (SaaS). Zero means the arena is not
+  /// billed, which is the case of every arena created before billing existed.
+  monthlyFee  Decimal   @default(0) @map("monthly_fee") @db.Decimal(10, 2)
+  /// End of the free trial of arenas that signed up on their own.
+  trialEndsAt DateTime? @map("trial_ends_at") @db.Date
+  /// Last day covered by the payments registered so far.
+  paidUntil   DateTime? @map("paid_until") @db.Date
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users        User[]
+  saasPayments SaasPayment[]
+  products     Product[]
+  rachas       Racha[]
+  courts       Court[]
+  customers    Customer[]
+  auditEvents  AuditEvent[]
+  payments     Payment[]
+  entries      FinanceEntry[]
+  tabs         Tab[]
+  cashSessions CashSession[]
+  teachers     Teacher[]
+  classGroups  ClassGroup[]
+  tournaments  Tournament[]
+
+  @@map("quadras")
+}
+
+enum UserRole {
+  OWNER
+  MANAGER
+  RECEPTION
+  SUPERADMIN
+}
+
+model User {
+  id                     String    @id @default(uuid())
+  name                   String
+  email                  String    @unique
+  password               String
+  phone                  String?
+  passwordResetCode      String?   @map("password_reset_code")
+  passwordResetExpiresAt DateTime? @map("password_reset_expires_at")
+  role                   UserRole  @default(OWNER)
+  active                 Boolean   @default(true)
+  quadraId               String?   @map("quadra_id")
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  quadra Quadra? @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@map("users")
+}
+
+model Product {
+  id        String   @id @default(uuid())
+  name      String
+  price     Decimal  @db.Decimal(10, 2)
+  photoUrl  String?  @map("photo_url")
+  quadraId  String   @map("quadra_id")
+  category  String?
+  /// Units in stock; null means the arena doesn't track stock for it.
+  stockQty  Int?     @map("stock_qty")
+  minStock  Int?     @map("min_stock")
+  cost      Decimal? @db.Decimal(10, 2)
+  /// Products with sales history are archived instead of deleted.
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  quadra    Quadra          @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  items     RachaItem[]
+  tabItems  TabItem[]
+  movements StockMovement[]
+
+  @@map("products")
+}
+
+enum RachaStatus {
+  ABERTA
+  FECHADA
+}
+
+model Racha {
+  id           String      @id @default(uuid())
+  courtValue   Decimal     @map("court_value") @db.Decimal(10, 2)
+  playersCount Int         @map("players_count")
+  totalValue   Decimal     @map("total_value") @db.Decimal(10, 2)
+  valuePerHead Decimal     @map("value_per_head") @db.Decimal(10, 2)
+  status       RachaStatus @default(FECHADA)
+  playedAt     DateTime    @default(now()) @map("played_at")
+  quadraId     String      @map("quadra_id")
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  quadra Quadra      @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  items  RachaItem[]
+
+  @@map("rachas")
+}
+
+model RachaItem {
+  id        String   @id @default(uuid())
+  rachaId   String   @map("racha_id")
+  productId String?  @map("product_id")
+  name      String
+  unitPrice Decimal  @map("unit_price") @db.Decimal(10, 2)
+  quantity  Int
+  createdAt DateTime @default(now())
+
+  racha   Racha    @relation(fields: [rachaId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("racha_items")
+}
+
+model Court {
+  id                   String    @id @default(uuid())
+  name                 String
+  quadraId             String    @map("quadra_id")
+  hourlyRate           Decimal   @map("hourly_rate") @db.Decimal(10, 2)
+  slotMinutes          Int       @default(60) @map("slot_minutes")
+  extraBlockMinutes    Int       @default(0) @map("extra_block_minutes")
+  extraBlockPrice      Decimal?  @map("extra_block_price") @db.Decimal(10, 2)
+  mensalistaHourlyRate Decimal?  @map("mensalista_hourly_rate") @db.Decimal(10, 2)
+  /// Modalidade: "Futebol society", "Beach tennis", etc. Free text, picked from a list in the panel.
+  sport                String?
+  active               Boolean   @default(true)
+  archivedAt           DateTime? @map("archived_at")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  quadra        Quadra         @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  hours         CourtHours[]
+  classGroups   ClassGroup[]
+  blocks        CourtBlock[]
+  bookings      Booking[]
+  subscriptions Subscription[]
+
+  @@map("courts")
+}
+
+model CourtHours {
+  id        String  @id @default(uuid())
+  courtId   String  @map("court_id")
+  weekday   Int
+  openTime  String  @map("open_time")
+  closeTime String  @map("close_time")
+  closed    Boolean @default(false)
+
+  court Court @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  @@unique([courtId, weekday])
+  @@map("court_hours")
+}
+
+model CourtBlock {
+  id        String   @id @default(uuid())
+  courtId   String   @map("court_id")
+  date      DateTime @db.Date
+  startTime String?  @map("start_time")
+  endTime   String?  @map("end_time")
+  reason    String?
+  createdAt DateTime @default(now())
+
+  court Court @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  @@map("court_blocks")
+}
+
+enum BookingStatus {
+  CONFIRMADA
+  CANCELADA
+  PENDENTE_PAGAMENTO
+}
+
+enum PaymentMode {
+  DEPOSITO
+  INTEGRAL
+}
+
+enum BookingSource {
+  ONLINE
+  BALCAO
+}
+
+model Booking {
+  id             String        @id @default(uuid())
+  courtId        String        @map("court_id")
+  date           DateTime      @db.Date
+  startTime      String        @map("start_time")
+  endTime        String        @map("end_time")
+  customerName   String        @map("customer_name")
+  customerPhone  String        @map("customer_phone")
+  totalPrice     Decimal       @map("total_price") @db.Decimal(10, 2)
+  status         BookingStatus @default(CONFIRMADA)
+  cancelToken    String        @unique @default(uuid()) @map("cancel_token")
+  depositAmount  Decimal?      @map("deposit_amount") @db.Decimal(10, 2)
+  paymentMode    PaymentMode?  @map("payment_mode")
+  pixPaymentId   String?       @map("pix_payment_id")
+  holdExpiresAt  DateTime?     @map("hold_expires_at")
+  reminderSentAt DateTime?     @map("reminder_sent_at")
+  subscriptionId String?       @map("subscription_id")
+  customerId     String?       @map("customer_id")
+  /// ONLINE: the public booking page. BALCAO: created by staff in the panel.
+  source         BookingSource @default(ONLINE)
+  notes          String?
+  createdById    String?       @map("created_by_id")
+  /// Set when staff mark that the player didn't show up. The game is still owed.
+  noShowAt       DateTime?     @map("no_show_at")
+  noShowBy       String?       @map("no_show_by")
+  /// Set on the court time of a class (turma). Students are tracked by attendance.
+  classGroupId   String?       @map("class_group_id")
+  createdAt      DateTime      @default(now())
+
+  court        Court             @relation(fields: [courtId], references: [id], onDelete: Restrict)
+  subscription Subscription?     @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  customer     Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  classGroup   ClassGroup?       @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  payments     Payment[]
+  attendances  ClassAttendance[]
+
+  @@index([courtId, date])
+  @@index([customerId])
+  @@map("bookings")
+}
+
+enum SubscriptionStatus {
+  AGUARDANDO_PAGAMENTO
+  ATIVA
+  CANCELADA
+}
+
+model Subscription {
+  id                          String             @id @default(uuid())
+  courtId                     String             @map("court_id")
+  customerName                String             @map("customer_name")
+  customerPhone               String             @map("customer_phone")
+  weekday                     Int
+  startTime                   String             @map("start_time")
+  endTime                     String             @map("end_time")
+  pricePerOccurrence          Decimal            @map("price_per_occurrence") @db.Decimal(10, 2)
+  depositAmount               Decimal?           @map("deposit_amount") @db.Decimal(10, 2)
+  status                      SubscriptionStatus @default(AGUARDANDO_PAGAMENTO)
+  cancelToken                 String             @unique @default(uuid()) @map("cancel_token")
+  pixPaymentId                String?            @map("pix_payment_id")
+  holdExpiresAt               DateTime?          @map("hold_expires_at")
+  cycleStartDate              DateTime           @map("cycle_start_date") @db.Date
+  lastRenewalNoticeCycleStart DateTime?          @map("last_renewal_notice_cycle_start") @db.Date
+  customerId                  String?            @map("customer_id")
+  createdAt                   DateTime           @default(now())
+
+  court    Court     @relation(fields: [courtId], references: [id], onDelete: Restrict)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  bookings Booking[]
+
+  @@map("subscriptions")
+}
+
+/// A player of one arena. Phone (digits only, without the 55 country code)
+/// identifies them: every booking made with the same phone is linked here.
+model Customer {
+  id                String    @id @default(uuid())
+  quadraId          String    @map("quadra_id")
+  name              String
+  phone             String?
+  email             String?
+  notes             String?
+  anonymizedAt      DateTime? @map("anonymized_at")
+  /// When the person accepted the arena's privacy notice on the public page.
+  /// Null for customers the staff registered at the counter.
+  privacyAcceptedAt DateTime? @map("privacy_accepted_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  quadra        Quadra            @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
+  subscriptions Subscription[]
+  enrollments   ClassEnrollment[]
+
+  @@unique([quadraId, phone])
+  @@index([quadraId, name])
+  @@map("customers")
+}
+
+/// Who did what in an arena: cancellations, price changes, user changes...
+model AuditEvent {
+  id        String   @id @default(uuid())
+  quadraId  String   @map("quadra_id")
+  userId    String?  @map("user_id")
+  userName  String?  @map("user_name")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  summary   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@index([quadraId, createdAt])
+  @@map("audit_events")
+}
+
+enum PaymentMethod {
+  DINHEIRO
+  PIX
+  CARTAO_DEBITO
+  CARTAO_CREDITO
+  OUTRO
+}
+
+/// Money received at the arena for a booking. Paid in person (cash, the
+/// arena's own Pix, card machine); the system only records it.
+model Payment {
+  id               String        @id @default(uuid())
+  quadraId         String        @map("quadra_id")
+  bookingId        String?       @map("booking_id")
+  tabId            String?       @map("tab_id")
+  /// The cash session that was open when the money came in.
+  cashSessionId    String?       @map("cash_session_id")
+  /// A student's monthly fee or class package.
+  enrollmentId     String?       @map("enrollment_id")
+  /// A team's tournament entry fee.
+  tournamentTeamId String?       @map("tournament_team_id")
+  /// The month a monthly fee refers to, as YYYY-MM.
+  period           String?
+  amount           Decimal       @db.Decimal(10, 2)
+  method           PaymentMethod
+  notes            String?
+  paidAt           DateTime      @default(now()) @map("paid_at")
+  receivedById     String?       @map("received_by_id")
+  receivedBy       String?       @map("received_by")
+  /// Payments are never deleted: a mistake is voided, so the history stays.
+  voidedAt         DateTime?     @map("voided_at")
+  voidedBy         String?       @map("voided_by")
+  createdAt        DateTime      @default(now()) @map("created_at")
+
+  quadra         Quadra           @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  booking        Booking?         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  tab            Tab?             @relation(fields: [tabId], references: [id], onDelete: Restrict)
+  enrollment     ClassEnrollment? @relation(fields: [enrollmentId], references: [id], onDelete: Restrict)
+  tournamentTeam TournamentTeam?  @relation(fields: [tournamentTeamId], references: [id], onDelete: Restrict)
+  cashSession    CashSession?     @relation(fields: [cashSessionId], references: [id], onDelete: SetNull)
+
+  @@index([quadraId, paidAt])
+  @@index([bookingId])
+  @@index([tabId])
+  @@index([cashSessionId])
+  @@index([enrollmentId])
+  @@index([tournamentTeamId])
+  @@map("payments")
+}
+
+enum FinanceEntryType {
+  RECEITA
+  DESPESA
+}
+
+/// Other income and the arena's expenses (rent, power, salaries, supplies).
+model FinanceEntry {
+  id          String           @id @default(uuid())
+  quadraId    String           @map("quadra_id")
+  type        FinanceEntryType
+  category    String
+  description String
+  amount      Decimal          @db.Decimal(10, 2)
+  dueDate     DateTime         @map("due_date") @db.Date
+  paidAt      DateTime?        @map("paid_at") @db.Date
+  method      PaymentMethod?
+  notes       String?
+  createdById String?          @map("created_by_id")
+  voidedAt    DateTime?        @map("voided_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@index([quadraId, dueDate])
+  @@map("finance_entries")
+}
+
+enum StockMovementType {
+  ENTRADA
+  VENDA
+  ESTORNO_VENDA
+  AJUSTE
+  PERDA
+}
+
+model StockMovement {
+  id        String            @id @default(uuid())
+  quadraId  String            @map("quadra_id")
+  productId String            @map("product_id")
+  type      StockMovementType
+  /// Signed: positive adds to stock, negative removes.
+  quantity  Int
+  unitCost  Decimal?          @map("unit_cost") @db.Decimal(10, 2)
+  reason    String?
+  tabItemId String?           @map("tab_item_id")
+  userName  String?           @map("user_name")
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+  @@map("stock_movements")
+}
+
+enum TabStatus {
+  ABERTA
+  FECHADA
+  CANCELADA
+}
+
+/// Comanda: what a customer, table or court consumes, paid when it closes.
+model Tab {
+  id         String    @id @default(uuid())
+  quadraId   String    @map("quadra_id")
+  number     Int       @default(autoincrement())
+  label      String
+  customerId String?   @map("customer_id")
+  bookingId  String?   @map("booking_id")
+  status     TabStatus @default(ABERTA)
+  openedBy   String?   @map("opened_by")
+  closedBy   String?   @map("closed_by")
+  closedAt   DateTime? @map("closed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  quadra   Quadra    @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  items    TabItem[]
+  payments Payment[]
+
+  @@index([quadraId, status])
+  @@map("tabs")
+}
+
+model TabItem {
+  id         String    @id @default(uuid())
+  tabId      String    @map("tab_id")
+  productId  String?   @map("product_id")
+  name       String
+  unitPrice  Decimal   @map("unit_price") @db.Decimal(10, 2)
+  quantity   Int
+  addedBy    String?   @map("added_by")
+  canceledAt DateTime? @map("canceled_at")
+  canceledBy String?   @map("canceled_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  tab     Tab      @relation(fields: [tabId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([tabId])
+  @@map("tab_items")
+}
+
+/// One shift of the arena's cash drawer, from opening to the count at closing.
+model CashSession {
+  id             String    @id @default(uuid())
+  quadraId       String    @map("quadra_id")
+  openedBy       String?   @map("opened_by")
+  openedAt       DateTime  @default(now()) @map("opened_at")
+  openingAmount  Decimal   @map("opening_amount") @db.Decimal(10, 2)
+  closedBy       String?   @map("closed_by")
+  closedAt       DateTime? @map("closed_at")
+  expectedAmount Decimal?  @map("expected_amount") @db.Decimal(10, 2)
+  countedAmount  Decimal?  @map("counted_amount") @db.Decimal(10, 2)
+  notes          String?
+
+  quadra    Quadra         @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+  movements CashMovement[]
+
+  @@index([quadraId, openedAt])
+  @@map("cash_sessions")
+}
+
+enum CashMovementType {
+  SANGRIA
+  SUPRIMENTO
+}
+
+model CashMovement {
+  id        String           @id @default(uuid())
+  sessionId String           @map("session_id")
+  type      CashMovementType
+  amount    Decimal          @db.Decimal(10, 2)
+  reason    String
+  userName  String?          @map("user_name")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  session CashSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@map("cash_movements")
+}
+
+/// Someone who teaches classes at the arena. Not a system user.
+model Teacher {
+  id        String   @id @default(uuid())
+  quadraId  String   @map("quadra_id")
+  name      String
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  quadra  Quadra       @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  classes ClassGroup[]
+
+  @@map("teachers")
+}
+
+/// A class (turma) that uses a court on fixed weekdays.
+model ClassGroup {
+  id           String    @id @default(uuid())
+  quadraId     String    @map("quadra_id")
+  name         String
+  teacherId    String?   @map("teacher_id")
+  courtId      String    @map("court_id")
+  weekdays     Int[]
+  startTime    String    @map("start_time")
+  endTime      String    @map("end_time")
+  capacity     Int
+  monthlyPrice Decimal   @map("monthly_price") @db.Decimal(10, 2)
+  /// Price of one class for students on a package; null means packages aren't sold.
+  classPrice   Decimal?  @map("class_price") @db.Decimal(10, 2)
+  endedAt      DateTime? @map("ended_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  quadra      Quadra            @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  teacher     Teacher?          @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  court       Court             @relation(fields: [courtId], references: [id], onDelete: Restrict)
+  enrollments ClassEnrollment[]
+  bookings    Booking[]
+
+  @@index([quadraId])
+  @@map("class_groups")
+}
+
+enum EnrollmentPlan {
+  MENSAL
+  PACOTE
+}
+
+model ClassEnrollment {
+  id           String         @id @default(uuid())
+  classGroupId String         @map("class_group_id")
+  customerId   String         @map("customer_id")
+  plan         EnrollmentPlan
+  /// Classes left on a package. Each attendance uses one.
+  credits      Int            @default(0)
+  endedAt      DateTime?      @map("ended_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  classGroup  ClassGroup        @relation(fields: [classGroupId], references: [id], onDelete: Cascade)
+  customer    Customer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  attendances ClassAttendance[]
+  payments    Payment[]
+
+  @@index([classGroupId])
+  @@index([customerId])
+  @@map("class_enrollments")
+}
+
+model ClassAttendance {
+  id           String   @id @default(uuid())
+  bookingId    String   @map("booking_id")
+  enrollmentId String   @map("enrollment_id")
+  present      Boolean
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  booking    Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  enrollment ClassEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([bookingId, enrollmentId])
+  @@map("class_attendances")
+}
+
+enum TournamentFormat {
+  MATA_MATA
+  PONTOS_CORRIDOS
+}
+
+enum TournamentStatus {
+  INSCRICOES
+  EM_ANDAMENTO
+  ENCERRADO
+}
+
+model Tournament {
+  id        String           @id @default(uuid())
+  quadraId  String           @map("quadra_id")
+  name      String
+  sport     String?
+  format    TournamentFormat
+  startDate DateTime         @map("start_date") @db.Date
+  entryFee  Decimal?         @map("entry_fee") @db.Decimal(10, 2)
+  status    TournamentStatus @default(INSCRICOES)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  quadra  Quadra            @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  teams   TournamentTeam[]
+  matches TournamentMatch[]
+
+  @@index([quadraId])
+  @@map("tournaments")
+}
+
+model TournamentTeam {
+  id           String   @id @default(uuid())
+  tournamentId String   @map("tournament_id")
+  name         String
+  contactName  String?  @map("contact_name")
+  contactPhone String?  @map("contact_phone")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tournament  Tournament        @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  payments    Payment[]
+  homeMatches TournamentMatch[] @relation("teamA")
+  awayMatches TournamentMatch[] @relation("teamB")
+  wonMatches  TournamentMatch[] @relation("winner")
+
+  @@map("tournament_teams")
+}
+
+model TournamentMatch {
+  id           String    @id @default(uuid())
+  tournamentId String    @map("tournament_id")
+  round        Int
+  position     Int
+  teamAId      String?   @map("team_a_id")
+  teamBId      String?   @map("team_b_id")
+  scoreA       Int?      @map("score_a")
+  scoreB       Int?      @map("score_b")
+  winnerId     String?   @map("winner_id")
+  courtName    String?   @map("court_name")
+  scheduledAt  DateTime? @map("scheduled_at")
+
+  tournament Tournament      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  teamA      TournamentTeam? @relation("teamA", fields: [teamAId], references: [id], onDelete: SetNull)
+  teamB      TournamentTeam? @relation("teamB", fields: [teamBId], references: [id], onDelete: SetNull)
+  winner     TournamentTeam? @relation("winner", fields: [winnerId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentId, round, position])
+  @@map("tournament_matches")
+}
+
+/// A payment of the Arena180 monthly fee, registered by the superadmin.
+/// There is no payment gateway: the arena pays by Pix or transfer and the
+/// superadmin records it here, which pushes paid_until forward.
+model SaasPayment {
+  id          String   @id @default(uuid())
+  quadraId    String   @map("quadra_id")
+  amount      Decimal  @db.Decimal(10, 2)
+  months      Int
+  coversFrom  DateTime @map("covers_from") @db.Date
+  coversUntil DateTime @map("covers_until") @db.Date
+  note        String?
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@index([quadraId, createdAt])
+  @@map("saas_payments")
+}

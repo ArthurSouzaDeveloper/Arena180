@@ -1,0 +1,81 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: gestquadra
+    volumes:
+      - gestquadra_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/gestquadra?schema=public
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: 7d
+      UPLOADS_DIR: uploads
+      CORS_ORIGIN: ${PUBLIC_ORIGIN}
+      TOKEN_ENCRYPTION_KEY: ${TOKEN_ENCRYPTION_KEY}
+      PUBLIC_BASE_URL: ${API_ORIGIN}
+      PUBLIC_SIGNUP: ${PUBLIC_SIGNUP:-false}
+      SAAS_MONTHLY_FEE: ${SAAS_MONTHLY_FEE:-0}
+      SAAS_PAYMENT_INSTRUCTIONS: ${SAAS_PAYMENT_INSTRUCTIONS:-}
+    ports:
+      - "4000:4000"
+    volumes:
+      - gestquadra_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:4000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  backup:
+    image: postgres:16-alpine
+    entrypoint: ["sh", "/ops/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: gestquadra
+      BACKUP_KEEP_DAYS: 14
+    volumes:
+      - ./ops:/ops:ro
+      - ./backups:/backups
+      - gestquadra_uploads:/uploads:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${API_ORIGIN}/api
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/www/certbot:/var/www/certbot
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  gestquadra_postgres_data:
+  gestquadra_uploads:
