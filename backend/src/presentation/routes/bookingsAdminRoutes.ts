@@ -5,6 +5,7 @@ import { asyncHandler } from "../middlewares/errorHandler";
 import { authMiddleware, ownerMiddleware, requirePermission } from "../middlewares/auth";
 import { actorFrom } from "../../application/services/auditService";
 import { can } from "../../domain/permissions";
+import { financeService } from "../../application/services/financeService";
 
 const router = Router();
 
@@ -59,6 +60,28 @@ router.post(
       .parse(req.body);
     const booking = await bookingService.adminCreate(actorFrom(req), { canSetPrice: can(req.auth!.role, "courts.manage") }, data);
     res.status(201).json(booking);
+  }),
+);
+
+router.get(
+  "/:bookingId/pagamentos",
+  asyncHandler(async (req, res) => {
+    res.json(await financeService.bookingPayments(req.auth!.quadraId!, req.params.bookingId));
+  }),
+);
+
+router.post(
+  "/:bookingId/pagamentos",
+  requirePermission("bookings.manage"),
+  asyncHandler(async (req, res) => {
+    const data = z
+      .object({
+        amount: z.coerce.number().positive("Informe o valor").max(100000),
+        method: z.enum(["DINHEIRO", "PIX", "CARTAO_DEBITO", "CARTAO_CREDITO", "OUTRO"]),
+        notes: z.string().trim().max(300).optional(),
+      })
+      .parse(req.body);
+    res.status(201).json(await financeService.registerPayment(actorFrom(req), req.params.bookingId, data));
   }),
 );
 

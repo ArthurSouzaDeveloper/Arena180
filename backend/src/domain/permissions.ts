@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   "customers.privacy": ["OWNER", "MANAGER"],
   "users.manage": ["OWNER"],
   "audit.view": ["OWNER", "MANAGER"],
+  "finance.manage": ["OWNER", "MANAGER"],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -5,6 +5,7 @@ import { addMinutes, brazilTodayIso, overlaps, toBrazilDateTime } from "../../do
 import { normalizePhone } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
+import { withPaidAmount } from "./financeService";
 
 const CANCEL_MIN_HOURS_BEFORE = 24;
 
@@ -385,7 +386,7 @@ export const bookingService = {
       data: { status: "CANCELADA" },
     });
 
-    return prisma.booking.findMany({
+    const rows = await prisma.booking.findMany({
       where: {
         court: { quadraId },
         ...(filters.courtId ? { courtId: filters.courtId } : {}),
@@ -404,6 +405,7 @@ export const bookingService = {
       orderBy: [{ date: "desc" }, { startTime: "desc" }],
       ...(filters.limit ? { take: filters.limit } : {}),
     });
+    return withPaidAmount(rows);
   },
 
   async adminCancel(actor: Actor, courtId: string, bookingId: string) {
@@ -465,7 +467,7 @@ export const bookingService = {
     return {
       date,
       courts: courts.map(({ hours, ...c }) => ({ ...c, hours: hours[0] ?? null })),
-      bookings,
+      bookings: await withPaidAmount(bookings),
     };
   },
 

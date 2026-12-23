@@ -24,6 +24,10 @@ model Quadra {
   notifyMensalistaRenewal   Boolean @default(true) @map("notify_mensalista_renewal")
   notifyNewAvulsaBooking    Boolean @default(true) @map("notify_new_avulsa_booking")
 
+  /// Bookings played before this day were never tracked as paid or unpaid,
+  /// so they don't show up as "a receber".
+  financeStartDate DateTime @default(dbgenerated("CURRENT_DATE")) @map("finance_start_date") @db.Date
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -33,6 +37,8 @@ model Quadra {
   courts      Court[]
   customers   Customer[]
   auditEvents AuditEvent[]
+  payments    Payment[]
+  entries     FinanceEntry[]
 
   @@map("quadras")
 }
@@ -212,6 +218,7 @@ model Booking {
   court        Court         @relation(fields: [courtId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
   customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  payments     Payment[]
 
   @@index([courtId, date])
   @@index([customerId])
@@ -288,4 +295,65 @@ model AuditEvent {
 
   @@index([quadraId, createdAt])
   @@map("audit_events")
+}
+
+enum PaymentMethod {
+  DINHEIRO
+  PIX
+  CARTAO_DEBITO
+  CARTAO_CREDITO
+  OUTRO
+}
+
+/// Money received at the arena for a booking. Paid in person (cash, the
+/// arena's own Pix, card machine); the system only records it.
+model Payment {
+  id           String        @id @default(uuid())
+  quadraId     String        @map("quadra_id")
+  bookingId    String?       @map("booking_id")
+  amount       Decimal       @db.Decimal(10, 2)
+  method       PaymentMethod
+  notes        String?
+  paidAt       DateTime      @default(now()) @map("paid_at")
+  receivedById String?       @map("received_by_id")
+  receivedBy   String?       @map("received_by")
+  /// Payments are never deleted: a mistake is voided, so the history stays.
+  voidedAt     DateTime?     @map("voided_at")
+  voidedBy     String?       @map("voided_by")
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  quadra  Quadra   @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+
+  @@index([quadraId, paidAt])
+  @@index([bookingId])
+  @@map("payments")
+}
+
+enum FinanceEntryType {
+  RECEITA
+  DESPESA
+}
+
+/// Other income and the arena's expenses (rent, power, salaries, supplies).
+model FinanceEntry {
+  id          String           @id @default(uuid())
+  quadraId    String           @map("quadra_id")
+  type        FinanceEntryType
+  category    String
+  description String
+  amount      Decimal          @db.Decimal(10, 2)
+  dueDate     DateTime         @map("due_date") @db.Date
+  paidAt      DateTime?        @map("paid_at") @db.Date
+  method      PaymentMethod?
+  notes       String?
+  createdById String?          @map("created_by_id")
+  voidedAt    DateTime?        @map("voided_at")
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@index([quadraId, dueDate])
+  @@map("finance_entries")
 }
