@@ -14,7 +14,8 @@ export type Permission =
   | "customers.privacy"
   | "users.manage"
   | "audit.view"
-  | "finance.manage";
+  | "finance.manage"
+  | "cash.operate";
 
 export type StaffRole = "OWNER" | "MANAGER" | "RECEPTION";
 

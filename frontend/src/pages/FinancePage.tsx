@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, HandCoins, Plus, ReceiptText, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useFeedback } from "../context/FeedbackContext";
-import { FinanceEntry, FinanceSummary, PaymentMethod } from "../types";
-import { addDaysIso, errorMessage, formatDate, formatMoney, METHOD_LABELS, todayIso } from "../lib/format";
+import { CashSessionSummary, FinanceEntry, FinanceSummary, PaymentMethod } from "../types";
+import { addDaysIso, errorMessage, formatDate, formatDateTime, formatMoney, METHOD_LABELS, todayIso } from "../lib/format";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
@@ -197,6 +197,10 @@ export function FinancePage() {
   const [tab, setTab] = useState<"receber" | "lancamentos">("receber");
   const [entryModal, setEntryModal] = useState<null | "DESPESA" | "RECEITA">(null);
   const [paying, setPaying] = useState<FinanceSummary["receivables"][number] | null>(null);
+  const [closings, setClosings] = useState<CashSessionSummary[] | null>(null);
+  useEffect(() => {
+    api.get<CashSessionSummary[]>("/caixa/historico").then((res) => setClosings(res.data));
+  }, []);
 
   function load() {
     setSummary(null);
@@ -273,7 +277,7 @@ export function FinancePage() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {s ? (
           <>
-            <Stat label="Entradas" value={formatMoney(s.received)} hint={`${formatMoney(s.receivedBreakdown.bookings)} reservas · ${formatMoney(s.receivedBreakdown.rachas)} rachas`} />
+            <Stat label="Entradas" value={formatMoney(s.received)} hint={`${formatMoney(s.receivedBreakdown.bookings)} reservas · ${formatMoney(s.receivedBreakdown.tabs)} bar · ${formatMoney(s.receivedBreakdown.rachas)} rachas`} />
             <Stat label="Despesas" value={formatMoney(s.expenses)} />
             <Stat label="Saldo do período" value={formatMoney(s.balance)} tone={s.balance < 0 ? "bad" : "ok"} />
             <Stat label="A receber" value={formatMoney(s.receivablesTotal)} tone={s.receivablesTotal > 0 ? "warn" : undefined} hint={`${s.receivables.length} ${s.receivables.length === 1 ? "jogo" : "jogos"} sem pagamento completo`} />
@@ -445,6 +449,30 @@ export function FinancePage() {
           )}
         </div>
       </Card>
+
+      {closings && closings.length > 0 && (
+        <Card>
+          <CardHeader title="Fechamentos de caixa" description="Dinheiro esperado na gaveta e o que foi contado em cada turno." />
+          <ul className="divide-y divide-line-soft">
+            {closings.slice(0, 10).map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
+                <span className="num text-ink-muted">{formatDateTime(c.closedAt)}</span>
+                <span className="min-w-0 flex-1 text-ink">{c.closedBy ?? ""}</span>
+                <span className="num text-ink-soft">
+                  esperado {formatMoney(c.expectedAmount)} · contado {formatMoney(c.countedAmount)}
+                </span>
+                {c.difference === 0 ? (
+                  <Badge tone="ok">Bateu</Badge>
+                ) : (
+                  <Badge tone={c.difference < 0 ? "bad" : "warn"}>
+                    {c.difference < 0 ? "Falta" : "Sobra"} {formatMoney(Math.abs(c.difference))}
+                  </Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <p className="text-xs text-ink-muted">
         O Arena180 não recebe dinheiro por você: os pagamentos são feitos na arena e aqui fica o registro. Recebimentos de reservas entram pela{" "}
