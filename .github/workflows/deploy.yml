@@ -3,7 +3,7 @@ name: Deploy to VPS
 on:
   push:
     branches:
-      - claude/gestquadra-management-system-qh3piz
+      - main
   workflow_dispatch:
     inputs:
       superadmin_name:
