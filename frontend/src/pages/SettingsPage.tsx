@@ -8,6 +8,7 @@ import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
 import { ActivityLog, TeamSettings } from "../components/TeamSettings";
+import { SubscriptionCard } from "../components/Billing";
 import { errorMessage, formatPhone, initials, ROLE_LABELS } from "../lib/format";
 import { api, fileUrl } from "../lib/api";
 import { BRAND_PRESETS, brandTheme, isLightColor } from "../lib/brand";
@@ -90,6 +91,7 @@ export function SettingsPage() {
       <ArenaRules editable={can("settings.manage")} />
 
       {can("users.manage") && <TeamSettings />}
+      {can("settings.manage") && <SubscriptionCard />}
       {can("audit.view") && <ActivityLog />}
 
       <Card>

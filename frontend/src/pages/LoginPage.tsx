@@ -1,5 +1,6 @@
-import { FormEvent, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { FormEvent, useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
+import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { Input } from "../components/ui/Field";
 import { Button } from "../components/ui/Button";
@@ -12,6 +13,11 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [signupOpen, setSignupOpen] = useState(false);
+
+  useEffect(() => {
+    api.get("/cadastro").then((res) => setSignupOpen(Boolean(res.data.open))).catch(() => undefined);
+  }, []);
 
   if (user) {
     return <Navigate to={user.role === "SUPERADMIN" ? "/superadmin" : "/"} replace />;
@@ -63,6 +69,14 @@ export function LoginPage() {
             Entrar
           </Button>
           <p className="text-center text-[13px] text-ink-muted">Esqueceu a senha? Fale com o suporte do Arena180 para redefinir.</p>
+          {signupOpen && (
+            <p className="border-t border-line pt-5 text-center text-sm text-ink-muted">
+              Ainda não usa o Arena180?{" "}
+              <Link to="/cadastro" className="font-semibold text-brand">
+                Criar conta da arena
+              </Link>
+            </p>
+          )}
         </form>
       </div>
     </div>

@@ -4,7 +4,9 @@ import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useFeedback } from "../context/FeedbackContext";
 import { Arena } from "../types";
-import { errorMessage } from "../lib/format";
+import { BILLING_BADGE, BillingInfo } from "../components/Billing";
+import { Modal } from "../components/ui/Modal";
+import { errorMessage, formatDate, formatMoney } from "../lib/format";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
 import { Input } from "../components/ui/Field";
@@ -35,6 +37,7 @@ export function SuperadminPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [billingOf, setBillingOf] = useState<Arena | null>(null);
 
   function loadArenas() {
     api.get("/superadmin/arenas").then((res) => setArenas(res.data));
@@ -122,7 +125,7 @@ export function SuperadminPage() {
               />
               <Input label="Nome do responsável" required value={adminName} onChange={(e) => setAdminName(e.target.value)} />
               <Input label="E-mail do responsável" required type="email" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />
-              <Input label="Senha inicial" required type="password" minLength={6} value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} hint="Mínimo de 6 caracteres." />
+              <Input label="Senha inicial" required type="password" minLength={10} value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} hint="Mínimo de 10 caracteres." />
             </div>
             <div className="flex justify-end">
               <Button type="submit" variant="primary" loading={submitting} icon={<Plus className="h-4 w-4" />}>
@@ -146,6 +149,7 @@ export function SuperadminPage() {
                   <th scope="col" className="px-4 py-3">Arena</th>
                   <th scope="col" className="px-4 py-3">Responsável</th>
                   <th scope="col" className="px-4 py-3">Quadras</th>
+                  <th scope="col" className="px-4 py-3">Mensalidade</th>
                   <th scope="col" className="px-4 py-3">Situação</th>
                   <th scope="col" className="px-4 py-3"><span className="sr-only">Ações</span></th>
                 </tr>
@@ -168,8 +172,17 @@ export function SuperadminPage() {
                       )}
                     </td>
                     <td className="num px-4 py-3 text-ink-soft">{arena._count.courts}</td>
+                    <td className="px-4 py-3">
+                      <button onClick={() => setBillingOf(arena)} className="text-left">
+                        <Badge tone={BILLING_BADGE[arena.billing.status].tone}>{BILLING_BADGE[arena.billing.status].label}</Badge>
+                        {arena.billing.dueDate && <p className="num mt-1 text-xs text-ink-muted">até {formatDate(arena.billing.dueDate)}</p>}
+                      </button>
+                    </td>
                     <td className="px-4 py-3">{arena.active ? <Badge tone="ok">Ativa</Badge> : <Badge tone="bad">Desativada</Badge>}</td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="space-x-2 whitespace-nowrap px-4 py-3 text-right">
+                      <Button size="sm" onClick={() => setBillingOf(arena)}>
+                        Cobrança
+                      </Button>
                       <Button size="sm" variant={arena.active ? "danger" : "secondary"} onClick={() => toggleActive(arena)}>
                         {arena.active ? "Desativar" : "Reativar"}
                       </Button>
@@ -181,6 +194,101 @@ export function SuperadminPage() {
           </div>
         )}
       </main>
+      {billingOf && (
+        <BillingModal
+          arena={billingOf}
+          onClose={() => setBillingOf(null)}
+          onChanged={loadArenas}
+        />
+      )}
     </div>
+  );
+}
+
+/** Superadmin: an arena's fee, the payments registered and a form to register a new one. */
+function BillingModal({ arena, onClose, onChanged }: { arena: Arena; onClose: () => void; onChanged: () => void }) {
+  const { toast } = useFeedback();
+  const [info, setInfo] = useState<BillingInfo | null>(null);
+  const [fee, setFee] = useState(String(arena.billing.fee));
+  const [months, setMonths] = useState(1);
+  const [amount, setAmount] = useState(String(arena.billing.fee));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState<"fee" | "pay" | null>(null);
+
+  function load() {
+    api.get<BillingInfo>(`/superadmin/arenas/${arena.id}/assinatura`).then((res) => setInfo(res.data));
+  }
+  useEffect(load, [arena.id]);
+
+  async function saveFee() {
+    setBusy("fee");
+    try {
+      await api.put(`/superadmin/arenas/${arena.id}/mensalidade`, { monthlyFee: Number(fee.replace(",", ".")) });
+      toast("Mensalidade atualizada");
+      load();
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível salvar."), { tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function pay(e: FormEvent) {
+    e.preventDefault();
+    setBusy("pay");
+    try {
+      const res = await api.post(`/superadmin/arenas/${arena.id}/pagamentos`, { months, amount: Number(amount.replace(",", ".")), note: note || undefined });
+      toast(`Pago até ${formatDate(res.data.coversUntil)}`);
+      setNote("");
+      load();
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível registrar."), { tone: "error" });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const badge = info ? BILLING_BADGE[info.status] : null;
+  return (
+    <Modal open onClose={onClose} title={`Cobrança · ${arena.name}`} description="Registre aqui o que a arena pagou por Pix ou transferência." size="lg">
+      <div className="space-y-5 text-sm">
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-40">
+            <Input label="Mensalidade (R$)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} hint="0 = sem cobrança" />
+          </div>
+          <Button loading={busy === "fee"} onClick={saveFee} className="mb-6">
+            Salvar valor
+          </Button>
+          {badge && (
+            <div className="mb-6 ml-auto text-right">
+              <Badge tone={badge.tone}>{badge.label}</Badge>
+              {info?.dueDate && <p className="num mt-1 text-xs text-ink-muted">até {formatDate(info.dueDate)}</p>}
+            </div>
+          )}
+        </div>
+        <form onSubmit={pay} className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-[120px_140px_1fr_auto] sm:items-end">
+          <Input label="Meses" type="number" min={1} max={12} value={months} onChange={(e) => setMonths(Number(e.target.value))} />
+          <Input label="Valor pago (R$)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input label="Observação" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: Pix de 10/01" />
+          <Button type="submit" variant="primary" loading={busy === "pay"}>
+            Registrar pagamento
+          </Button>
+        </form>
+        {info && info.payments.length > 0 && (
+          <ul className="divide-y divide-line-soft rounded-lg border border-line">
+            {info.payments.map((p) => (
+              <li key={p.id} className="flex justify-between gap-2 px-4 py-2.5">
+                <span className="text-ink-soft">
+                  {formatDate(p.coversFrom)} a {formatDate(p.coversUntil)}
+                </span>
+                <span className="num font-semibold text-ink">{formatMoney(p.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </Modal>
   );
 }

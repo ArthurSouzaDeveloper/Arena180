@@ -7,6 +7,8 @@ interface AuthContextValue {
   quadra: Quadra | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  /** Signs in with a token the API already issued (right after sign-up). */
+  loginWithToken: (token: string) => Promise<void>;
   logout: () => void;
   /** Hides what the profile cannot use. The server checks every request anyway. */
   can: (permission: Permission) => boolean;
@@ -45,6 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setQuadra(res.data.quadra);
   }
 
+  async function loginWithToken(token: string) {
+    localStorage.setItem("arena180:token", token);
+    const res = await api.get("/auth/me");
+    setUser({ id: res.data.id, name: res.data.name, email: res.data.email, role: res.data.role, permissions: res.data.permissions ?? [] });
+    setQuadra(res.data.quadra);
+  }
+
   function logout() {
     localStorage.removeItem("arena180:token");
     setUser(null);
@@ -54,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const can = (permission: Permission) => Boolean(user?.permissions?.includes(permission));
 
   return (
-    <AuthContext.Provider value={{ user, quadra, loading, login, logout, can }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ user, quadra, loading, login, loginWithToken, logout, can }}>{children}</AuthContext.Provider>
   );
 }
 

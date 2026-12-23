@@ -10,6 +10,7 @@ export function usePublicArena(slug?: string) {
   const [contactPhone, setContactPhone] = useState<string | null>(null);
   const [courts, setCourts] = useState<PublicCourt[] | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [bookingPaused, setBookingPaused] = useState(false);
 
   useEffect(() => {
     if (!slug) return;
@@ -20,10 +21,11 @@ export function usePublicArena(slug?: string) {
         setBrand(res.data.brand ?? null);
         setContactPhone(res.data.contactPhone ?? null);
         setCourts(res.data.courts);
+        setBookingPaused(Boolean(res.data.bookingPaused));
         if (res.data.arenaName) document.title = `${res.data.arenaName} · Reservas`;
       })
       .catch(() => setNotFound(true));
   }, [slug]);
 
-  return { arenaName, brand, contactPhone, courts, notFound };
+  return { arenaName, brand, contactPhone, courts, notFound, bookingPaused };
 }

@@ -5,6 +5,8 @@ import { CommunicationPage } from "./pages/CommunicationPage";
 import { MensalistasPage } from "./pages/MensalistasPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { TvPage } from "./pages/TvPage";
+import { SignupPage } from "./pages/SignupPage";
+import { TermsPage } from "./pages/TermsPage";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Layout } from "./components/Layout";
 import { ProtectedRoute } from "./components/ProtectedRoute";
@@ -32,6 +34,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/cadastro" element={<SignupPage />} />
+      <Route path="/termos" element={<TermsPage />} />
       <Route path="/agendar/:slug" element={<PublicBookingPage />} />
       <Route path="/agendar/:slug/cancelar/:bookingId" element={<CancelBookingPage />} />
       <Route path="/agendar/:slug/minhas-reservas" element={<MyBookingsPage />} />

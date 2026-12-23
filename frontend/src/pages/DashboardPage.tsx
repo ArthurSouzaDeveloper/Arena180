@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarCheck, CheckCircle2, Circle, Link2, Package, SquareDashedBottom } from "lucide-react";
+import { CalendarCheck, CheckCircle2, Circle, Link2, Package, Palette, SquareDashedBottom, UserPlus, Users } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
-import { Court, DashboardSummary, Product, ReservationRow } from "../types";
+import { DashboardSummary, ReservationRow } from "../types";
 import { formatDate, formatMoney, todayIso } from "../lib/format";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Card, CardHeader } from "../components/ui/Card";
@@ -32,18 +32,59 @@ function revenueDetail(b?: { bookings: number; rachas: number }) {
 }
 
 /** First-run guide: shown until the arena has a court and the link was shared. */
-function SetupGuide({ courts, products }: { courts: Court[]; products: Product[] }) {
-  const steps = [
-    { done: courts.length > 0, label: "Cadastre sua primeira quadra", hint: "Nome, preço por horário e horário de funcionamento.", to: "/quadras", cta: "Cadastrar quadra", icon: SquareDashedBottom },
-    { done: products.length > 0, label: "Cadastre os produtos do bar", hint: "Opcional. Eles aparecem na hora de fechar a racha.", to: "/produtos", cta: "Cadastrar produtos", icon: Package },
-    { done: false, label: "Envie o link de agendamento", hint: "Seus clientes reservam sozinhos, sem precisar de login.", to: "/configuracoes", cta: "Ver link", icon: Link2 },
-  ];
+interface FirstSteps {
+  slug: string;
+  steps: { key: "quadra" | "reserva" | "marca" | "clientes" | "equipe"; done: boolean }[];
+}
+
+const STEP_INFO: Record<FirstSteps["steps"][number]["key"], { label: string; hint: string; to: string; cta: string; icon: typeof Package }> = {
+  quadra: { label: "Cadastre suas quadras", hint: "Nome, preço por horário e horário de funcionamento.", to: "/quadras", cta: "Cadastrar quadra", icon: SquareDashedBottom },
+  marca: { label: "Coloque o logo e a cor da arena", hint: "É o que o cliente vê na página de reservas.", to: "/configuracoes", cta: "Personalizar", icon: Palette },
+  clientes: { label: "Traga seus clientes", hint: "Importe a lista de uma planilha ou cadastre no balcão.", to: "/clientes?importar=1", cta: "Importar planilha", icon: Users },
+  equipe: { label: "Convide sua equipe", hint: "Cada pessoa com o seu acesso: gerente ou recepção.", to: "/configuracoes", cta: "Convidar", icon: UserPlus },
+  reserva: { label: "Envie o link e receba a primeira reserva", hint: "Seus clientes reservam sozinhos, sem precisar de login.", to: "/configuracoes", cta: "Ver link", icon: Link2 },
+};
+
+const HIDE_KEY = "arena180:primeiros-passos-ocultos";
+
+/** Checklist for a new arena, built from what the arena already has. */
+function SetupGuide() {
+  const [data, setData] = useState<FirstSteps | null>(null);
+  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
+
+  useEffect(() => {
+    if (!hidden) api.get<FirstSteps>("/arena/primeiros-passos").then((res) => setData(res.data)).catch(() => undefined);
+  }, [hidden]);
+
+  if (hidden || !data || data.steps.every((s) => s.done)) return null;
+  const order: FirstSteps["steps"][number]["key"][] = ["quadra", "marca", "clientes", "equipe", "reserva"];
+  const steps = order.map((key) => ({ key, done: data.steps.find((s) => s.key === key)?.done ?? false, ...STEP_INFO[key] }));
+  const next = steps.find((s) => !s.done);
+  const doneCount = steps.filter((s) => s.done).length;
+
   return (
     <Card>
-      <CardHeader title="Primeiros passos" description="Deixe a arena pronta para receber reservas." />
+      <CardHeader
+        title="Primeiros passos"
+        description={`${doneCount} de ${steps.length} prontos. Deixe a arena pronta para receber reservas.`}
+        actions={
+          <button
+            onClick={() => {
+              localStorage.setItem(HIDE_KEY, "1");
+              setHidden(true);
+            }}
+            className="text-xs font-medium text-ink-muted hover:text-ink"
+          >
+            Ocultar
+          </button>
+        }
+      />
+      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+        <div className="h-full rounded-full bg-ok" style={{ width: `${(doneCount / steps.length) * 100}%` }} />
+      </div>
       <ol className="space-y-2">
         {steps.map((step) => (
-          <li key={step.label} className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-4 py-3">
+          <li key={step.key} className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-4 py-3">
             {step.done ? <CheckCircle2 className="h-5 w-5 text-ok" aria-label="Feito" /> : <Circle className="h-5 w-5 text-ink-faint" aria-label="A fazer" />}
             <div className="min-w-0 flex-1">
               <p className={`text-sm font-semibold ${step.done ? "text-ink-muted line-through" : "text-ink"}`}>{step.label}</p>
@@ -51,7 +92,7 @@ function SetupGuide({ courts, products }: { courts: Court[]; products: Product[]
             </div>
             {!step.done && (
               <Link to={step.to}>
-                <Button size="sm" variant={step === steps.find((s) => !s.done) ? "primary" : "secondary"} icon={<step.icon className="h-4 w-4" />}>
+                <Button size="sm" variant={step === next ? "primary" : "secondary"} icon={<step.icon className="h-4 w-4" />}>
                   {step.cta}
                 </Button>
               </Link>
@@ -68,15 +109,11 @@ export function DashboardPage() {
   const seesRevenue = can("revenue.view");
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [today, setToday] = useState<ReservationRow[] | null>(null);
-  const [courts, setCourts] = useState<Court[] | null>(null);
-  const [products, setProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     const day = todayIso();
     if (seesRevenue) api.get("/dashboard/summary").then((res) => setSummary(res.data));
     api.get("/reservas", { params: { dateFrom: day, dateTo: day } }).then((res) => setToday(res.data));
-    api.get("/courts").then((res) => setCourts(res.data));
-    api.get("/products").then((res) => setProducts(res.data));
   }, [seesRevenue]);
 
   const loading = summary === null;
@@ -99,7 +136,7 @@ export function DashboardPage() {
         }
       />
 
-      {courts !== null && courts.length === 0 && can("courts.manage") && <SetupGuide courts={courts} products={products} />}
+      {can("settings.manage") && <SetupGuide />}
 
       {seesRevenue && (
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

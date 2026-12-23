@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Download, Pencil, Plus, Search, ShieldOff, UserRound, Users } from "lucide-react";
+import { Download, FileSpreadsheet, Pencil, Plus, Search, ShieldOff, UserRound, Users } from "lucide-react";
+import { ImportCustomersModal } from "../components/ImportCustomers";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { useFeedback } from "../context/FeedbackContext";
@@ -296,9 +297,14 @@ export function CustomersPage() {
       .then((res) => setData(res.data))
       .catch(() => setData({ total: 0, customers: [] }));
   }
+  const [importing, setImporting] = useState(false);
   useEffect(load, [debounced, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    if (params.get("importar")) {
+      setImporting(true);
+      setParams({}, { replace: true });
+    }
     const id = params.get("abrir");
     if (id) {
       setOpenId(id);
@@ -306,7 +312,7 @@ export function CustomersPage() {
     }
   }, [params, setParams]);
 
-  const pages = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
+    const pages = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
 
   return (
     <div>
@@ -314,11 +320,17 @@ export function CustomersPage() {
         title="Clientes"
         description="Quem já reservou pelo link entra aqui sozinho, pelo telefone."
         actions={
-          <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
-            Novo cliente
-          </Button>
+          <>
+            <Button icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => setImporting(true)}>
+              Importar planilha
+            </Button>
+            <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
+              Novo cliente
+            </Button>
+          </>
         }
       />
+      <ImportCustomersModal open={importing} onClose={() => setImporting(false)} onDone={load} />
 
       <Card className="mb-4 p-4">
         <div className="relative max-w-md">

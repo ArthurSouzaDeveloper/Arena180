@@ -93,7 +93,7 @@ function CustomerFields({
 
 export function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { arenaName, brand, contactPhone, courts, notFound } = usePublicArena(slug);
+  const { arenaName, brand, contactPhone, courts, notFound, bookingPaused } = usePublicArena(slug);
   const shell = { arenaName, brand, privacyTo: `/agendar/${slug}/privacidade` };
   const [mode, setMode] = useState<"AVULSO" | "MENSALISTA">("AVULSO");
   const [courtId, setCourtId] = useState("");
@@ -387,6 +387,8 @@ export function PublicBookingPage() {
           <Skeleton className="h-16" />
           <Skeleton className="h-40" />
         </div>
+      ) : bookingPaused ? (
+        <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Reservas online pausadas" description="No momento, esta arena não está recebendo reservas pelo link. Fale direto com a arena." />
       ) : courts.length === 0 ? (
         <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Nenhuma quadra disponível agora" description="Fale com a arena para reservar." />
       ) : (

@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import { initials, ROLE_LABELS } from "../lib/format";
 import { useTheme } from "../lib/theme";
 import { CommandPalette } from "./CommandPalette";
+import { BillingBanner } from "./Billing";
 import { visibleNavGroups } from "./navigation";
 
 const COLLAPSE_KEY = "arena180:sidebar-collapsed";
@@ -172,6 +173,7 @@ export function Layout() {
         </header>
 
         <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-6 sm:px-8 sm:pt-7">
+          <BillingBanner />
           <Outlet />
         </main>
       </div>

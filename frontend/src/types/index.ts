@@ -141,6 +141,7 @@ export interface Arena {
   createdAt: string;
   users: { id: string; name: string; email: string }[];
   _count: { courts: number; rachas: number };
+  billing: { status: import("../components/Billing").BillingStatus; dueDate: string | null; blockOn: string | null; fee: number };
 }
 
 export interface Product {
