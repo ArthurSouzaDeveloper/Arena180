@@ -2,6 +2,9 @@ import { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
+import { normalizePhone } from "../../domain/phone";
+import { Actor, auditService } from "./auditService";
+import { customerService } from "./customerService";
 
 const CANCEL_MIN_HOURS_BEFORE = 24;
 
@@ -96,9 +99,6 @@ function searchConditions(q: string): Prisma.BookingWhereInput[] {
   return conditions;
 }
 
-function normalizePhone(phone: string) {
-  return phone.replace(/\D/g, "");
-}
 
 export const bookingService = {
   async listCourts(quadraSlug: string) {
@@ -226,14 +226,17 @@ export const bookingService = {
             throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
           }
 
+          const customerId = await customerService.linkByPhone(tx, quadra.id, input.customerName, input.customerPhone);
+
           return tx.booking.create({
             data: {
               courtId,
               date: dateValue,
               startTime: input.startTime,
               endTime,
-              customerName: input.customerName,
-              customerPhone: input.customerPhone,
+              customerName: input.customerName.trim(),
+              customerPhone: input.customerPhone.trim(),
+              customerId,
               totalPrice,
               status: "CONFIRMADA",
             },
@@ -278,13 +281,18 @@ export const bookingService = {
       throw new AppError("Informe um telefone válido");
     }
 
-    const bookings = await prisma.booking.findMany({
-      where: { court: { quadraId: quadra.id } },
-      include: { court: { select: { name: true } } },
-      orderBy: [{ date: "desc" }, { startTime: "desc" }],
+    const customer = await prisma.customer.findUnique({
+      where: { quadraId_phone: { quadraId: quadra.id, phone: normalized } },
+      select: { id: true },
     });
-
-    const matches = bookings.filter((b) => normalizePhone(b.customerPhone) === normalized);
+    const matches = customer
+      ? await prisma.booking.findMany({
+          where: { customerId: customer.id },
+          include: { court: { select: { name: true } } },
+          orderBy: [{ date: "desc" }, { startTime: "desc" }],
+          take: 100,
+        })
+      : [];
 
     return matches.map((booking) => ({
       ...booking,
@@ -368,8 +376,8 @@ export const bookingService = {
     });
   },
 
-  async adminCancel(quadraId: string, courtId: string, bookingId: string) {
-    const court = await prisma.court.findFirst({ where: { id: courtId, quadraId } });
+  async adminCancel(actor: Actor, courtId: string, bookingId: string) {
+    const court = await prisma.court.findFirst({ where: { id: courtId, quadraId: actor.quadraId } });
     if (!court) {
       throw new NotFoundError("Quadra não encontrada");
     }
@@ -377,6 +385,22 @@ export const bookingService = {
     if (!booking) {
       throw new NotFoundError("Reserva não encontrada");
     }
-    return prisma.booking.update({ where: { id: bookingId }, data: { status: "CANCELADA" } });
+    if (booking.status === "CANCELADA") {
+      throw new AppError("Essa reserva já está cancelada");
+    }
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.booking.update({ where: { id: bookingId }, data: { status: "CANCELADA" } });
+      await auditService.record(
+        actor,
+        {
+          action: "booking.cancel",
+          entity: "booking",
+          entityId: bookingId,
+          summary: `Cancelou a reserva de ${booking.customerName} em ${court.name}, ${booking.date.toISOString().slice(0, 10).split("-").reverse().join("/")} às ${booking.startTime}`,
+        },
+        tx,
+      );
+      return updated;
+    });
   },
 };

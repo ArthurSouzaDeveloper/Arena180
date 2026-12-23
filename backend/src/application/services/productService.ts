@@ -42,7 +42,8 @@ export const productService = {
   },
 
   async remove(id: string, quadraId: string) {
-    await assertOwnership(id, quadraId);
+    const product = await assertOwnership(id, quadraId);
     await prisma.product.delete({ where: { id } });
+    return product;
   },
 };

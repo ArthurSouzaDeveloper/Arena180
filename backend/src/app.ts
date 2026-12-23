@@ -15,6 +15,8 @@ import courtRoutes from "./presentation/routes/courtRoutes";
 import bookingRoutes from "./presentation/routes/bookingRoutes";
 import superadminRoutes from "./presentation/routes/superadminRoutes";
 import bookingsAdminRoutes from "./presentation/routes/bookingsAdminRoutes";
+import customerRoutes from "./presentation/routes/customerRoutes";
+import { auditRouter, userRouter } from "./presentation/routes/userRoutes";
 
 export function createApp() {
   const app = express();
@@ -51,6 +53,9 @@ export function createApp() {
   app.use("/api/booking", bookingRoutes);
   app.use("/api/superadmin", superadminRoutes);
   app.use("/api/reservas", bookingsAdminRoutes);
+  app.use("/api/clientes", customerRoutes);
+  app.use("/api/usuarios", userRouter);
+  app.use("/api/auditoria", auditRouter);
 
   app.use(errorHandler);
 

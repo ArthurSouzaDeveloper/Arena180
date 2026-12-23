@@ -3,6 +3,8 @@ import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
 import { logger } from "../../infrastructure/logging/logger";
+import { Actor, auditService } from "./auditService";
+import { customerService } from "./customerService";
 
 const log = logger.child({ component: "subscriptionService" });
 
@@ -50,7 +52,7 @@ type OccurrenceOutcome = "created" | "booking_conflict" | "blocked";
  * transaction, and court blocks are respected.
  */
 async function createOccurrence(
-  sub: { id: string; courtId: string; startTime: string; endTime: string; customerName: string; customerPhone: string; pricePerOccurrence: Prisma.Decimal },
+  sub: { id: string; courtId: string; startTime: string; endTime: string; customerName: string; customerPhone: string; customerId: string | null; pricePerOccurrence: Prisma.Decimal },
   date: Date,
 ): Promise<OccurrenceOutcome> {
   try {
@@ -80,6 +82,7 @@ async function createOccurrence(
             totalPrice: sub.pricePerOccurrence,
             status: "CONFIRMADA",
             subscriptionId: sub.id,
+            customerId: sub.customerId,
           },
         });
         return "created" as const;
@@ -243,9 +246,12 @@ export const subscriptionService = {
             }
           }
 
+          const customerId = await customerService.linkByPhone(tx, quadra.id, input.customerName, input.customerPhone);
+
           const created = await tx.subscription.create({
             data: {
               courtId,
+              customerId,
               customerName: input.customerName,
               customerPhone: input.customerPhone,
               weekday: input.weekday,
@@ -268,6 +274,7 @@ export const subscriptionService = {
               totalPrice: pricePerOccurrence,
               status: "CONFIRMADA",
               subscriptionId: created.id,
+              customerId,
             })),
           });
 
@@ -356,8 +363,8 @@ export const subscriptionService = {
     });
   },
 
-  async adminCancel(quadraId: string, courtId: string, subscriptionId: string) {
-    const court = await prisma.court.findFirst({ where: { id: courtId, quadraId } });
+  async adminCancel(actor: Actor, courtId: string, subscriptionId: string) {
+    const court = await prisma.court.findFirst({ where: { id: courtId, quadraId: actor.quadraId } });
     if (!court) {
       throw new NotFoundError("Quadra não encontrada");
     }
@@ -365,7 +372,14 @@ export const subscriptionService = {
     if (!subscription) {
       throw new NotFoundError("Assinatura não encontrada");
     }
-    return this.cancelSubscription(subscriptionId);
+    const result = await this.cancelSubscription(subscriptionId);
+    await auditService.record(actor, {
+      action: "subscription.cancel",
+      entity: "subscription",
+      entityId: subscriptionId,
+      summary: `Cancelou o horário fixo de ${subscription.customerName} em ${court.name}`,
+    });
+    return result;
   },
 
   async extendOccurrences() {

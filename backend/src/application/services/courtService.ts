@@ -121,14 +121,14 @@ export const courtService = {
    * customer history survive. Only a court that was never used is deleted.
    */
   async remove(id: string, quadraId: string) {
-    await assertOwnership(id, quadraId);
+    const court = await assertOwnership(id, quadraId);
     const [bookings, subscriptions] = await Promise.all([
       prisma.booking.count({ where: { courtId: id } }),
       prisma.subscription.count({ where: { courtId: id } }),
     ]);
     if (bookings + subscriptions === 0) {
       await prisma.court.delete({ where: { id } });
-      return { archived: false };
+      return { archived: false, name: court.name };
     }
 
     const today = new Date(new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString().slice(0, 10));
@@ -143,7 +143,7 @@ export const courtService = {
     }
 
     await prisma.court.update({ where: { id }, data: { active: false, archivedAt: new Date() } });
-    return { archived: true };
+    return { archived: true, name: court.name };
   },
 
   async setHours(id: string, quadraId: string, hours: CourtHoursInput[]) {

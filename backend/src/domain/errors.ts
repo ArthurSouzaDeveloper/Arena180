@@ -25,3 +25,9 @@ export class ConflictError extends AppError {
     super(message, 409);
   }
 }
+
+export class ForbiddenError extends AppError {
+  constructor(message = "Seu perfil não tem permissão para esta ação") {
+    super(message, 403);
+  }
+}

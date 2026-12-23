@@ -1,12 +1,13 @@
 import { Router } from "express";
 import { dashboardService } from "../../application/services/dashboardService";
 import { asyncHandler } from "../middlewares/errorHandler";
-import { authMiddleware, ownerMiddleware } from "../middlewares/auth";
+import { authMiddleware, ownerMiddleware, requirePermission } from "../middlewares/auth";
 
 const router = Router();
 
 router.use(authMiddleware);
 router.use(ownerMiddleware);
+router.use(requirePermission("revenue.view"));
 
 router.get(
   "/summary",

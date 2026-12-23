@@ -2,13 +2,15 @@ import { Router } from "express";
 import { z } from "zod";
 import { productService } from "../../application/services/productService";
 import { asyncHandler } from "../middlewares/errorHandler";
-import { authMiddleware, ownerMiddleware } from "../middlewares/auth";
+import { authMiddleware, ownerMiddleware, requirePermissionForWrites } from "../middlewares/auth";
+import { actorFrom, auditService } from "../../application/services/auditService";
 import { upload, saveValidatedImage } from "../../config/upload";
 
 const router = Router();
 
 router.use(authMiddleware);
 router.use(ownerMiddleware);
+router.use(requirePermissionForWrites("products.manage"));
 
 const createSchema = z.object({
   name: z.string().min(1),
@@ -56,7 +58,8 @@ router.put(
 router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    await productService.remove(req.params.id, req.auth!.quadraId!);
+    const product = await productService.remove(req.params.id, req.auth!.quadraId!);
+    await auditService.record(actorFrom(req), { action: "product.delete", entity: "product", entityId: req.params.id, summary: `Excluiu o produto ${product.name}` });
     res.status(204).send();
   }),
 );

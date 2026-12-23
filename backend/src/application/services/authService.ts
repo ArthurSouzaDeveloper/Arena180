@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { prisma } from "../../config/database";
 import { env } from "../../config/env";
 import { UnauthorizedError } from "../../domain/errors";
+import { permissionsFor } from "../../domain/permissions";
 
 interface LoginInput {
   email: string;
@@ -25,7 +26,11 @@ export const authService = {
       throw new UnauthorizedError("E-mail ou senha inválidos");
     }
 
-    if (user.role === "OWNER" && (!user.quadra || !user.quadra.active)) {
+    if (!user.active) {
+      throw new UnauthorizedError("Seu acesso foi desativado. Fale com o responsável pela arena.");
+    }
+
+    if (user.role !== "SUPERADMIN" && (!user.quadra || !user.quadra.active)) {
       throw new UnauthorizedError("Esta arena está desativada. Fale com o suporte.");
     }
 
@@ -42,6 +47,7 @@ export const authService = {
         name: user.name,
         email: user.email,
         role: user.role,
+        permissions: permissionsFor(user.role),
       },
       quadra: user.quadra
         ? {
@@ -54,16 +60,20 @@ export const authService = {
   },
 
   async me(userId: string) {
-    const user = await prisma.user.findUniqueOrThrow({
+    const user = await prisma.user.findUnique({
       where: { id: userId },
       include: { quadra: true },
     });
+    if (!user || !user.active) {
+      throw new UnauthorizedError("Sessão encerrada");
+    }
 
     return {
       id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
+      permissions: permissionsFor(user.role),
       quadra: user.quadra
         ? {
             id: user.quadra.id,

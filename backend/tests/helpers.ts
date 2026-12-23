@@ -8,7 +8,7 @@ export const app = createApp();
 
 export async function resetDatabase() {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "racha_items", "rachas", "products", "bookings", "subscriptions", "court_blocks", "court_hours", "courts", "users", "quadras" CASCADE`,
+    `TRUNCATE TABLE "audit_events", "customers", "racha_items", "rachas", "products", "bookings", "subscriptions", "court_blocks", "court_hours", "courts", "users", "quadras" CASCADE`,
   );
 }
 
@@ -35,15 +35,26 @@ export async function createArena(courtOverrides: { hourlyRate?: number; slotMin
   return { quadra, slug, auth, court: courtRes.body as { id: string; slotMinutes: number } };
 }
 
+/** Adds a staff member with the given profile to the arena and logs them in. */
+export async function createStaff(quadraId: string, role: "OWNER" | "MANAGER" | "RECEPTION", name = role) {
+  counter += 1;
+  const email = `staff${counter}@teste.local`;
+  const user = await prisma.user.create({
+    data: { name, email, role, password: await bcrypt.hash("senha-teste", 4), quadraId },
+  });
+  const login = await request(app).post("/api/auth/login").send({ email, password: "senha-teste" });
+  return { user, auth: { Authorization: `Bearer ${login.body.token as string}` } };
+}
+
 /** A calendar day `days` from today in Brazil, as YYYY-MM-DD. */
 export function dayFromToday(days: number) {
   return addDaysIso(brazilTodayIso(), days);
 }
 
-export function book(slug: string, courtId: string, date: string, startTime: string, name = "Cliente Teste") {
+export function book(slug: string, courtId: string, date: string, startTime: string, name = "Cliente Teste", phone = "11999990000") {
   return request(app)
     .post(`/api/booking/${slug}/courts/${courtId}`)
-    .send({ date, startTime, customerName: name, customerPhone: "11999990000" });
+    .send({ date, startTime, customerName: name, customerPhone: phone });
 }
 
 export { prisma, request };

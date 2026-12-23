@@ -1,13 +1,16 @@
 import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { env } from "../../config/env";
-import { UnauthorizedError } from "../../domain/errors";
+import { ForbiddenError, UnauthorizedError } from "../../domain/errors";
+import { can, Permission, STAFF_ROLES } from "../../domain/permissions";
 import { prisma } from "../../config/database";
 
 export interface AuthPayload {
   userId: string;
   quadraId: string | null;
-  role: "OWNER" | "SUPERADMIN";
+  role: "OWNER" | "MANAGER" | "RECEPTION" | "SUPERADMIN";
+  /** Filled by staffMiddleware from the database, never trusted from the token. */
+  userName?: string;
 }
 
 declare global {
@@ -36,28 +39,62 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
   }
 }
 
-export function ownerMiddleware(req: Request, _res: Response, next: NextFunction) {
-  if (req.auth?.role !== "OWNER" || !req.auth.quadraId) {
-    next(new UnauthorizedError("Acesso restrito ao dono da arena"));
+/**
+ * Any member of an arena's staff. Role, account status and arena status are
+ * re-read from the database on every request, so deactivating a user, changing
+ * their profile or deactivating the arena takes effect immediately instead of
+ * when the 7-day token expires. Express 4 doesn't await middleware, so
+ * rejections are forwarded to next() explicitly.
+ */
+export function staffMiddleware(req: Request, _res: Response, next: NextFunction) {
+  if (!req.auth?.userId) {
+    next(new UnauthorizedError());
     return;
   }
-
-  // A JWT stays valid until it expires (up to 7 days) regardless of what
-  // happens to the arena afterwards. Without this check, a superadmin
-  // deactivating an arena wouldn't actually revoke an owner's in-flight
-  // session — they could keep managing courts/bookings for up to a week.
-  // Express 4 doesn't await middleware, so this must forward rejections
-  // to next() explicitly rather than relying on an async throw.
-  prisma.quadra
-    .findUnique({ where: { id: req.auth.quadraId }, select: { active: true } })
-    .then((quadra) => {
-      if (!quadra || !quadra.active) {
+  prisma.user
+    .findUnique({
+      where: { id: req.auth.userId },
+      select: { name: true, role: true, active: true, quadraId: true, quadra: { select: { active: true } } },
+    })
+    .then((user) => {
+      if (!user || !user.active || !user.quadraId || !STAFF_ROLES.includes(user.role as never)) {
+        next(new UnauthorizedError("Acesso não autorizado"));
+        return;
+      }
+      if (!user.quadra?.active) {
         next(new UnauthorizedError("Esta arena está desativada. Fale com o suporte."));
         return;
       }
+      req.auth = { userId: req.auth!.userId, quadraId: user.quadraId, role: user.role as AuthPayload["role"], userName: user.name };
       next();
     })
     .catch(next);
+}
+
+/** Kept for existing routes: every staff profile passes, permissions are checked per route. */
+export const ownerMiddleware = staffMiddleware;
+
+/** Route guard for one permission of the arena profile matrix (domain/permissions.ts). */
+export function requirePermission(permission: Permission) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!can(req.auth?.role, permission)) {
+      next(new ForbiddenError());
+      return;
+    }
+    next();
+  };
+}
+
+/** Permission required only for writes; any staff member may read. */
+export function requirePermissionForWrites(permission: Permission) {
+  const guard = requirePermission(permission);
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === "GET" || req.method === "HEAD") {
+      next();
+      return;
+    }
+    guard(req, res, next);
+  };
 }
 
 export function superadminMiddleware(req: Request, _res: Response, next: NextFunction) {

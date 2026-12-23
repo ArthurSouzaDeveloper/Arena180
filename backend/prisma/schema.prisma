@@ -27,16 +27,20 @@ model Quadra {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users    User[]
-  products Product[]
-  rachas   Racha[]
-  courts   Court[]
+  users       User[]
+  products    Product[]
+  rachas      Racha[]
+  courts      Court[]
+  customers   Customer[]
+  auditEvents AuditEvent[]
 
   @@map("quadras")
 }
 
 enum UserRole {
   OWNER
+  MANAGER
+  RECEPTION
   SUPERADMIN
 }
 
@@ -49,6 +53,7 @@ model User {
   passwordResetCode      String?   @map("password_reset_code")
   passwordResetExpiresAt DateTime? @map("password_reset_expires_at")
   role                   UserRole  @default(OWNER)
+  active                 Boolean   @default(true)
   quadraId               String?   @map("quadra_id")
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
@@ -190,12 +195,15 @@ model Booking {
   holdExpiresAt  DateTime?     @map("hold_expires_at")
   reminderSentAt DateTime?     @map("reminder_sent_at")
   subscriptionId String?       @map("subscription_id")
+  customerId     String?       @map("customer_id")
   createdAt      DateTime      @default(now())
 
   court        Court         @relation(fields: [courtId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  customer     Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
   @@index([courtId, date])
+  @@index([customerId])
   @@map("bookings")
 }
 
@@ -221,10 +229,52 @@ model Subscription {
   holdExpiresAt               DateTime?          @map("hold_expires_at")
   cycleStartDate              DateTime           @map("cycle_start_date") @db.Date
   lastRenewalNoticeCycleStart DateTime?          @map("last_renewal_notice_cycle_start") @db.Date
+  customerId                  String?            @map("customer_id")
   createdAt                   DateTime           @default(now())
 
   court    Court     @relation(fields: [courtId], references: [id], onDelete: Restrict)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
   bookings Booking[]
 
   @@map("subscriptions")
+}
+
+/// A player of one arena. Phone (digits only, without the 55 country code)
+/// identifies them: every booking made with the same phone is linked here.
+model Customer {
+  id           String    @id @default(uuid())
+  quadraId     String    @map("quadra_id")
+  name         String
+  phone        String?
+  email        String?
+  notes        String?
+  anonymizedAt DateTime? @map("anonymized_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  quadra        Quadra         @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+  bookings      Booking[]
+  subscriptions Subscription[]
+
+  @@unique([quadraId, phone])
+  @@index([quadraId, name])
+  @@map("customers")
+}
+
+/// Who did what in an arena: cancellations, price changes, user changes...
+model AuditEvent {
+  id        String   @id @default(uuid())
+  quadraId  String   @map("quadra_id")
+  userId    String?  @map("user_id")
+  userName  String?  @map("user_name")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  summary   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@index([quadraId, createdAt])
+  @@map("audit_events")
 }

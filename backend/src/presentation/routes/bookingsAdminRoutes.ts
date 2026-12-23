@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { bookingService } from "../../application/services/bookingService";
 import { asyncHandler } from "../middlewares/errorHandler";
-import { authMiddleware, ownerMiddleware } from "../middlewares/auth";
+import { authMiddleware, ownerMiddleware, requirePermission } from "../middlewares/auth";
+import { actorFrom } from "../../application/services/auditService";
 
 const router = Router();
 
@@ -29,8 +30,9 @@ router.get(
 
 router.put(
   "/:courtId/:bookingId/cancel",
+  requirePermission("bookings.manage"),
   asyncHandler(async (req, res) => {
-    const booking = await bookingService.adminCancel(req.auth!.quadraId!, req.params.courtId, req.params.bookingId);
+    const booking = await bookingService.adminCancel(actorFrom(req), req.params.courtId, req.params.bookingId);
     res.json(booking);
   }),
 );

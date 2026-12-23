@@ -8,7 +8,7 @@ describe("excluir quadra", () => {
     const { court, auth } = await createArena();
     const res = await request(app).delete(`/api/courts/${court.id}`).set(auth);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ archived: false });
+    expect(res.body).toMatchObject({ archived: false });
     expect(await prisma.court.count({ where: { id: court.id } })).toBe(0);
   });
 
@@ -30,7 +30,7 @@ describe("excluir quadra", () => {
 
     const res = await request(app).delete(`/api/courts/${court.id}`).set(auth);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ archived: true });
+    expect(res.body).toMatchObject({ archived: true });
     expect(await prisma.booking.count({ where: { courtId: court.id } })).toBe(1);
 
     const stored = await prisma.court.findUnique({ where: { id: court.id } });
