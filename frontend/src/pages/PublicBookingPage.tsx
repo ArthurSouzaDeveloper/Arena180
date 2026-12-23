@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { Availability, Booking, MensalistaHours, MensalistaQuote, PublicCourt, Subscription } from "../types";
 import "../styles/publicBooking.css";
-
-const PAYMENT_POLL_INTERVAL_MS = 4000;
 
 const WEEKDAY_LABELS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
 
@@ -31,10 +29,6 @@ export function PublicBookingPage() {
   const { slug } = useParams<{ slug: string }>();
   const [arenaName, setArenaName] = useState<string | null>(null);
   const [courts, setCourts] = useState<PublicCourt[]>([]);
-  const [pixEnabled, setPixEnabled] = useState(false);
-  const [allowDepositPayment, setAllowDepositPayment] = useState(false);
-  const [allowFullPayment, setAllowFullPayment] = useState(false);
-  const [paymentMode, setPaymentMode] = useState<"DEPOSITO" | "INTEGRAL">("DEPOSITO");
   const [courtId, setCourtId] = useState("");
   const [date, setDate] = useState(todayIso());
   const [availability, setAvailability] = useState<Availability | null>(null);
@@ -47,9 +41,6 @@ export function PublicBookingPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [confirmedBooking, setConfirmedBooking] = useState<Booking | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [paymentExpired, setPaymentExpired] = useState(false);
-  const [pixCopied, setPixCopied] = useState(false);
-  const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [mode, setMode] = useState<"AVULSO" | "MENSALISTA">("AVULSO");
   const [mensalistaWeekday, setMensalistaWeekday] = useState(new Date().getDay());
@@ -62,19 +53,12 @@ export function PublicBookingPage() {
   const [mensalistaError, setMensalistaError] = useState<string | null>(null);
   const [mensalistaSubmitting, setMensalistaSubmitting] = useState(false);
   const [confirmedSubscription, setConfirmedSubscription] = useState<Subscription | null>(null);
-  const [mensalistaPaymentExpired, setMensalistaPaymentExpired] = useState(false);
-  const [mensalistaPixCopied, setMensalistaPixCopied] = useState(false);
-  const mensalistaPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
     if (!slug) return;
     api.get(`/booking/${slug}/courts`).then((res) => {
       setArenaName(res.data.arenaName);
       setCourts(res.data.courts);
-      setPixEnabled(res.data.pixEnabled);
-      setAllowDepositPayment(res.data.allowDepositPayment);
-      setAllowFullPayment(res.data.allowFullPayment);
-      setPaymentMode(res.data.allowDepositPayment ? "DEPOSITO" : "INTEGRAL");
       if (res.data.courts.length > 0) setCourtId(res.data.courts[0].id);
     });
   }, [slug]);
@@ -90,37 +74,6 @@ export function PublicBookingPage() {
   }, [slug, courtId, date]);
 
   useEffect(() => {
-    if (!slug || !confirmedBooking || confirmedBooking.status !== "PENDENTE_PAGAMENTO") {
-      return;
-    }
-
-    function poll() {
-      api
-        .get(`/booking/${slug}/bookings/${confirmedBooking!.id}/payment-status`, {
-          params: { token: confirmedBooking!.cancelToken },
-        })
-        .then((res) => {
-          if (res.data.status === "CONFIRMADA") {
-            setConfirmedBooking((prev) => (prev ? { ...prev, status: "CONFIRMADA" } : prev));
-            if (pollingRef.current) clearInterval(pollingRef.current);
-          } else if (res.data.status === "CANCELADA") {
-            setPaymentExpired(true);
-            if (pollingRef.current) clearInterval(pollingRef.current);
-          }
-        })
-        .catch(() => {
-          // Ignora falhas isoladas de rede durante o polling, tenta novamente na próxima.
-        });
-    }
-
-    poll();
-    pollingRef.current = setInterval(poll, PAYMENT_POLL_INTERVAL_MS);
-    return () => {
-      if (pollingRef.current) clearInterval(pollingRef.current);
-    };
-  }, [slug, confirmedBooking?.id, confirmedBooking?.status]);
-
-  useEffect(() => {
     if (!slug || !courtId || mode !== "MENSALISTA") return;
     setMensalistaQuote(null);
     setMensalistaStartTime("");
@@ -129,37 +82,6 @@ export function PublicBookingPage() {
       .then((res) => setMensalistaHours(res.data))
       .catch(() => setMensalistaHours({ open: false }));
   }, [slug, courtId, mode, mensalistaWeekday]);
-
-  useEffect(() => {
-    if (!slug || !confirmedSubscription || confirmedSubscription.status !== "AGUARDANDO_PAGAMENTO") {
-      return;
-    }
-
-    function poll() {
-      api
-        .get(`/booking/${slug}/subscriptions/${confirmedSubscription!.id}/payment-status`, {
-          params: { token: confirmedSubscription!.cancelToken },
-        })
-        .then((res) => {
-          if (res.data.status === "ATIVA") {
-            setConfirmedSubscription((prev) => (prev ? { ...prev, status: "ATIVA" } : prev));
-            if (mensalistaPollingRef.current) clearInterval(mensalistaPollingRef.current);
-          } else if (res.data.status === "CANCELADA") {
-            setMensalistaPaymentExpired(true);
-            if (mensalistaPollingRef.current) clearInterval(mensalistaPollingRef.current);
-          }
-        })
-        .catch(() => {
-          // Ignora falhas isoladas de rede durante o polling, tenta novamente na próxima.
-        });
-    }
-
-    poll();
-    mensalistaPollingRef.current = setInterval(poll, PAYMENT_POLL_INTERVAL_MS);
-    return () => {
-      if (mensalistaPollingRef.current) clearInterval(mensalistaPollingRef.current);
-    };
-  }, [slug, confirmedSubscription?.id, confirmedSubscription?.status]);
 
   const selectedCourt = useMemo(() => courts.find((c) => c.id === courtId), [courts, courtId]);
 
@@ -202,7 +124,6 @@ export function PublicBookingPage() {
     setMensalistaSubmitting(true);
     setMensalistaError(null);
     setConfirmedSubscription(null);
-    setMensalistaPaymentExpired(false);
     try {
       const res = await api.post(`/booking/${slug}/courts/${courtId}/mensalista`, {
         weekday: mensalistaWeekday,
@@ -221,11 +142,6 @@ export function PublicBookingPage() {
     }
   }
 
-  function handleMensalistaRetryAfterExpiration() {
-    setConfirmedSubscription(null);
-    setMensalistaPaymentExpired(false);
-  }
-
   const totalPrice = useMemo(() => {
     if (!availability?.hourlyRate) return 0;
     const base = Number(availability.hourlyRate);
@@ -238,20 +154,12 @@ export function PublicBookingPage() {
     [availability, selectedSlot],
   );
 
-  const showPaymentModeChoice = pixEnabled && allowDepositPayment && allowFullPayment;
-
-  const amountDueNow = useMemo(() => {
-    if (!pixEnabled) return totalPrice;
-    return paymentMode === "INTEGRAL" ? totalPrice : Math.round(totalPrice * 0.2 * 100) / 100;
-  }, [pixEnabled, paymentMode, totalPrice]);
-
   async function handleSubmit() {
     if (!slug || !courtId || !selectedSlot) return;
     setSubmitting(true);
     setError(null);
     setSuccess(null);
     setConfirmedBooking(null);
-    setPaymentExpired(false);
     try {
       const bookingRes = await api.post(`/booking/${slug}/courts/${courtId}`, {
         date,
@@ -259,10 +167,9 @@ export function PublicBookingPage() {
         withExtraBlock,
         customerName,
         customerPhone,
-        paymentMode: pixEnabled ? paymentMode : undefined,
       });
       const booking: Booking = bookingRes.data;
-      setSuccess(booking.status === "PENDENTE_PAGAMENTO" ? null : "Reserva confirmada com sucesso!");
+      setSuccess("Reserva confirmada com sucesso!");
       setConfirmedBooking(booking);
       setSelectedSlot(null);
       setCustomerName("");
@@ -273,15 +180,6 @@ export function PublicBookingPage() {
       setError(err.response?.data?.message ?? "Não foi possível concluir a reserva.");
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  function handleRetryAfterExpiration() {
-    setConfirmedBooking(null);
-    setPaymentExpired(false);
-    setSuccess(null);
-    if (slug && courtId && date) {
-      api.get(`/booking/${slug}/courts/${courtId}/availability`, { params: { date } }).then((res) => setAvailability(res.data));
     }
   }
 
@@ -366,62 +264,6 @@ export function PublicBookingPage() {
 
             {mode === "MENSALISTA" && (
               <div className="pb-section">
-                {confirmedSubscription && confirmedSubscription.status === "AGUARDANDO_PAGAMENTO" && confirmedSubscription.pix && (
-                  <div className="pb-confirm-card">
-                    <p className="pb-confirm-title">Pague o sinal para garantir o horário fixo</p>
-                    <p>
-                      {WEEKDAY_LABELS[confirmedSubscription.weekday]} · {confirmedSubscription.startTime}–
-                      {confirmedSubscription.endTime}
-                    </p>
-                    {confirmedSubscription.dates && (
-                      <p className="pb-note-muted">
-                        {confirmedSubscription.dates.length} datas neste ciclo: {" "}
-                        {confirmedSubscription.dates.map((d) => d.split("-").reverse().join("/")).join(", ")}
-                      </p>
-                    )}
-                    <p>
-                      Sinal de {currencyFormatter.format(Number(confirmedSubscription.depositAmount ?? 0))}. Escaneie o
-                      QR Code abaixo com o aplicativo do seu banco. Você tem 20 minutos para pagar, senão o horário é
-                      liberado de novo.
-                    </p>
-                    <img
-                      src={`data:image/png;base64,${confirmedSubscription.pix.qrCodeBase64}`}
-                      alt="QR Code do Pix"
-                      style={{ maxWidth: "220px", margin: "0.75rem auto", display: "block" }}
-                    />
-                    <p className="pb-note-muted" style={{ marginBottom: "0.35rem" }}>
-                      Ou copie o código abaixo e cole na área "Pix Copia e Cola" do aplicativo do seu banco:
-                    </p>
-                    <div className="pb-pix-copy-row">
-                      <input readOnly value={confirmedSubscription.pix.qrCode} onFocus={(e) => e.target.select()} />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const text = confirmedSubscription.pix!.qrCode;
-                          if (navigator.clipboard && window.isSecureContext) {
-                            navigator.clipboard.writeText(text);
-                          } else {
-                            const textarea = document.createElement("textarea");
-                            textarea.value = text;
-                            textarea.style.position = "fixed";
-                            textarea.style.opacity = "0";
-                            document.body.appendChild(textarea);
-                            textarea.focus();
-                            textarea.select();
-                            document.execCommand("copy");
-                            document.body.removeChild(textarea);
-                          }
-                          setMensalistaPixCopied(true);
-                          setTimeout(() => setMensalistaPixCopied(false), 2000);
-                        }}
-                      >
-                        {mensalistaPixCopied ? "Copiado!" : "Copiar"}
-                      </button>
-                    </div>
-                    <p className="pb-note-muted">Aguardando confirmação do pagamento...</p>
-                  </div>
-                )}
-
                 {confirmedSubscription && confirmedSubscription.status === "ATIVA" && (
                   <div className="pb-confirm-card">
                     <p className="pb-confirm-title">Assinatura mensalista confirmada!</p>
@@ -437,19 +279,6 @@ export function PublicBookingPage() {
                         Cancelar esta assinatura
                       </Link>
                     </p>
-                  </div>
-                )}
-
-                {mensalistaPaymentExpired && (
-                  <div className="pb-alert pb-alert-warn" style={{ marginBottom: "1.75rem" }}>
-                    O prazo para pagamento do sinal expirou e o horário foi liberado.{" "}
-                    <button
-                      onClick={handleMensalistaRetryAfterExpiration}
-                      className="pb-note-muted"
-                      style={{ textDecoration: "underline", cursor: "pointer" }}
-                    >
-                      Escolher horário novamente
-                    </button>
                   </div>
                 )}
 
@@ -525,8 +354,7 @@ export function PublicBookingPage() {
                         </div>
 
                         <p className="pb-note-muted" style={{ marginBottom: "1rem" }}>
-                          Sinal de 20% agora: <strong>{currencyFormatter.format(mensalistaQuote.depositAmount)}</strong>.
-                          O restante de cada mês é acertado presencialmente com a arena.
+                          O pagamento de cada mês é acertado presencialmente com a arena.
                         </p>
 
                         <div className="pb-customer-fields">
@@ -555,68 +383,12 @@ export function PublicBookingPage() {
                           disabled={mensalistaSubmitting || !mensalistaCustomerName || !mensalistaCustomerPhone}
                           className="pb-cta"
                         >
-                          {mensalistaSubmitting
-                            ? "Enviando..."
-                            : `Confirmar assinatura — pagar ${currencyFormatter.format(mensalistaQuote.depositAmount)} agora`}
+                          {mensalistaSubmitting ? "Enviando..." : "Confirmar assinatura"}
                         </button>
                       </div>
                     )}
                   </>
                 )}
-              </div>
-            )}
-
-            {mode === "AVULSO" && confirmedBooking && confirmedBooking.status === "PENDENTE_PAGAMENTO" && confirmedBooking.pix && (
-              <div className="pb-confirm-card">
-                <p className="pb-confirm-title">
-                  {confirmedBooking.paymentMode === "INTEGRAL"
-                    ? "Pague o valor integral para garantir o horário"
-                    : "Pague o sinal para garantir o horário"}
-                </p>
-                <p>
-                  {new Date(`${confirmedBooking.date.slice(0, 10)}T00:00:00`).toLocaleDateString("pt-BR")} ·{" "}
-                  {confirmedBooking.startTime}–{confirmedBooking.endTime}
-                </p>
-                <p>
-                  {confirmedBooking.paymentMode === "INTEGRAL" ? "Valor" : "Sinal"} de{" "}
-                  {currencyFormatter.format(Number(confirmedBooking.depositAmount ?? 0))}. Escaneie o QR Code abaixo
-                  com o aplicativo do seu banco. Você tem 20 minutos para pagar, senão o horário é liberado de novo.
-                </p>
-                <img
-                  src={`data:image/png;base64,${confirmedBooking.pix.qrCodeBase64}`}
-                  alt="QR Code do Pix"
-                  style={{ maxWidth: "220px", margin: "0.75rem auto", display: "block" }}
-                />
-                <p className="pb-note-muted" style={{ marginBottom: "0.35rem" }}>
-                  Ou copie o código abaixo e cole na área "Pix Copia e Cola" do aplicativo do seu banco:
-                </p>
-                <div className="pb-pix-copy-row">
-                  <input readOnly value={confirmedBooking.pix.qrCode} onFocus={(e) => e.target.select()} />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const text = confirmedBooking.pix!.qrCode;
-                      if (navigator.clipboard && window.isSecureContext) {
-                        navigator.clipboard.writeText(text);
-                      } else {
-                        const textarea = document.createElement("textarea");
-                        textarea.value = text;
-                        textarea.style.position = "fixed";
-                        textarea.style.opacity = "0";
-                        document.body.appendChild(textarea);
-                        textarea.focus();
-                        textarea.select();
-                        document.execCommand("copy");
-                        document.body.removeChild(textarea);
-                      }
-                      setPixCopied(true);
-                      setTimeout(() => setPixCopied(false), 2000);
-                    }}
-                  >
-                    {pixCopied ? "Copiado!" : "Copiar"}
-                  </button>
-                </div>
-                <p className="pb-note-muted">Aguardando confirmação do pagamento...</p>
               </div>
             )}
 
@@ -633,15 +405,6 @@ export function PublicBookingPage() {
                     Cancelar esta reserva
                   </Link>
                 </p>
-              </div>
-            )}
-
-            {mode === "AVULSO" && paymentExpired && (
-              <div className="pb-alert pb-alert-warn" style={{ marginBottom: "1.75rem" }}>
-                O prazo para pagamento do sinal expirou e o horário foi liberado.{" "}
-                <button onClick={handleRetryAfterExpiration} className="pb-note-muted" style={{ textDecoration: "underline", cursor: "pointer" }}>
-                  Escolher horário novamente
-                </button>
               </div>
             )}
 
@@ -705,29 +468,6 @@ export function PublicBookingPage() {
                   <span className="pb-summary-value">{currencyFormatter.format(totalPrice)}</span>
                 </div>
 
-                {showPaymentModeChoice && (
-                  <div className="pb-checkbox-row" style={{ flexDirection: "column", alignItems: "flex-start", gap: "0.5rem" }}>
-                    <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <input
-                        type="radio"
-                        name="paymentMode"
-                        checked={paymentMode === "DEPOSITO"}
-                        onChange={() => setPaymentMode("DEPOSITO")}
-                      />
-                      <span>Pagar sinal de 20% agora ({currencyFormatter.format(totalPrice * 0.2)}) e o restante presencialmente</span>
-                    </label>
-                    <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                      <input
-                        type="radio"
-                        name="paymentMode"
-                        checked={paymentMode === "INTEGRAL"}
-                        onChange={() => setPaymentMode("INTEGRAL")}
-                      />
-                      <span>Pagar o valor integral agora ({currencyFormatter.format(totalPrice)})</span>
-                    </label>
-                  </div>
-                )}
-
                 <div className="pb-customer-fields">
                   <div>
                     <label htmlFor="customerName">Seu nome</label>
@@ -756,9 +496,7 @@ export function PublicBookingPage() {
                   disabled={submitting || !customerName || !customerPhone}
                   className="pb-cta"
                 >
-                  {pixEnabled
-                    ? `Confirmar reserva — pagar ${currencyFormatter.format(amountDueNow)} agora`
-                    : `Confirmar reserva — ${currencyFormatter.format(totalPrice)}`}
+                  {`Confirmar reserva — ${currencyFormatter.format(totalPrice)}`}
                 </button>
               </div>
             )}

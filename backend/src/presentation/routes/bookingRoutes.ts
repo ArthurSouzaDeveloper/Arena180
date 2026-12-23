@@ -15,7 +15,6 @@ const createSchema = z.object({
   withExtraBlock: z.boolean().optional(),
   customerName: z.string().min(1),
   customerPhone: z.string().min(1),
-  paymentMode: z.enum(["DEPOSITO", "INTEGRAL"]).optional(),
 });
 
 router.get(
@@ -62,15 +61,6 @@ router.post(
     const { token } = tokenSchema.parse(req.body);
     const booking = await bookingService.cancelByToken(req.params.quadraSlug, req.params.bookingId, token);
     res.json(booking);
-  }),
-);
-
-router.get(
-  "/:quadraSlug/bookings/:bookingId/payment-status",
-  asyncHandler(async (req, res) => {
-    const { token } = tokenSchema.parse(req.query);
-    const status = await bookingService.getPaymentStatus(req.params.quadraSlug, req.params.bookingId, token);
-    res.json(status);
   }),
 );
 
@@ -145,35 +135,12 @@ router.get(
   }),
 );
 
-router.get(
-  "/:quadraSlug/subscriptions/:subscriptionId/payment-status",
-  asyncHandler(async (req, res) => {
-    const { token } = tokenSchema.parse(req.query);
-    const status = await subscriptionService.getPaymentStatus(req.params.quadraSlug, req.params.subscriptionId, token);
-    res.json(status);
-  }),
-);
-
 router.post(
   "/:quadraSlug/subscriptions/:subscriptionId/cancel",
   asyncHandler(async (req, res) => {
     const { token } = tokenSchema.parse(req.body);
     const subscription = await subscriptionService.cancelByToken(req.params.quadraSlug, req.params.subscriptionId, token);
     res.json(subscription);
-  }),
-);
-
-router.post(
-  "/:quadraSlug/pix-webhook",
-  asyncHandler(async (req, res) => {
-    const paymentId = req.body?.data?.id ?? req.query["data.id"];
-    if (paymentId) {
-      const handledByBooking = await bookingService.handlePixWebhook(req.params.quadraSlug, String(paymentId));
-      if (!handledByBooking) {
-        await subscriptionService.handlePixWebhook(req.params.quadraSlug, String(paymentId));
-      }
-    }
-    res.status(200).send("ok");
   }),
 );
 

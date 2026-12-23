@@ -7,7 +7,6 @@ const log = logger.child({ component: "subscriptionScheduler" });
 export async function runSubscriptionSweep() {
   await subscriptionService.expireStaleHolds();
   await subscriptionService.extendOccurrences();
-  await subscriptionService.sendRenewalNotices();
 }
 
 export function startSubscriptionScheduler() {

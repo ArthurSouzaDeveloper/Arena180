@@ -4,7 +4,7 @@ import helmet from "helmet";
 import path from "path";
 import { env } from "./config/env";
 import { errorHandler } from "./presentation/middlewares/errorHandler";
-import { apiRateLimit, loginRateLimit, forgotPasswordRateLimit } from "./presentation/middlewares/rateLimit";
+import { apiRateLimit, loginRateLimit } from "./presentation/middlewares/rateLimit";
 import { requestLogger } from "./presentation/middlewares/requestLogger";
 import authRoutes from "./presentation/routes/authRoutes";
 import productRoutes from "./presentation/routes/productRoutes";
@@ -13,7 +13,6 @@ import dashboardRoutes from "./presentation/routes/dashboardRoutes";
 import courtRoutes from "./presentation/routes/courtRoutes";
 import bookingRoutes from "./presentation/routes/bookingRoutes";
 import superadminRoutes from "./presentation/routes/superadminRoutes";
-import quadraSettingsRoutes from "./presentation/routes/quadraSettingsRoutes";
 import bookingsAdminRoutes from "./presentation/routes/bookingsAdminRoutes";
 
 export function createApp() {
@@ -33,7 +32,6 @@ export function createApp() {
 
   app.use(apiRateLimit);
   app.use("/api/auth/login", loginRateLimit);
-  app.use("/api/auth/forgot-password", forgotPasswordRateLimit);
 
   app.use("/api/auth", authRoutes);
   app.use("/api/products", productRoutes);
@@ -42,7 +40,6 @@ export function createApp() {
   app.use("/api/courts", courtRoutes);
   app.use("/api/booking", bookingRoutes);
   app.use("/api/superadmin", superadminRoutes);
-  app.use("/api/quadra", quadraSettingsRoutes);
   app.use("/api/reservas", bookingsAdminRoutes);
 
   app.use(errorHandler);

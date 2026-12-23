@@ -2,18 +2,9 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
-import { decryptQuadraAccessToken } from "./quadraSettingsService";
-import { mercadoPagoClient } from "../../infrastructure/mercadoPago/mercadoPagoClient";
-import { env } from "../../config/env";
-import { notificationService } from "./notificationService";
 
 const CYCLE_DAYS = 30;
-const DEPOSIT_RATE = 0.2;
-const PAYMENT_HOLD_MINUTES = 20;
 const EXTEND_HORIZON_DAYS = 60;
-const RENEWAL_NOTICE_DAYS = 28;
-
-const WEEKDAY_LABELS = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
 
 const ACTIVE_BOOKING_STATUSES = ["CONFIRMADA", "PENDENTE_PAGAMENTO"] as const;
 
@@ -33,10 +24,6 @@ function addDays(date: Date, days: number) {
   const result = new Date(date);
   result.setUTCDate(result.getUTCDate() + days);
   return result;
-}
-
-function daysBetween(a: Date, b: Date) {
-  return Math.floor((b.getTime() - a.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function dateToIso(date: Date) {
@@ -69,10 +56,6 @@ async function findActiveCourt(quadraId: string, courtId: string) {
     throw new AppError("Essa quadra não oferece assinatura mensalista");
   }
   return court;
-}
-
-function payerEmailFor(subscriptionId: string) {
-  return `mensalista-${subscriptionId}@arena180.app`;
 }
 
 async function computeQuote(courtId: string, weekday: number, startTime: string) {
@@ -135,26 +118,20 @@ async function computeQuote(courtId: string, weekday: number, startTime: string)
 
   const pricePerOccurrence = Number(court.mensalistaHourlyRate);
   const totalPrice = Math.round(pricePerOccurrence * dates.length * 100) / 100;
-  const depositAmount = Math.round(totalPrice * DEPOSIT_RATE * 100) / 100;
 
-  return { court, hours, endTime, dates, pricePerOccurrence, totalPrice, depositAmount };
+  return { court, hours, endTime, dates, pricePerOccurrence, totalPrice };
 }
 
 export const subscriptionService = {
   async quote(quadraSlug: string, courtId: string, weekday: number, startTime: string) {
     const quadra = await findQuadraBySlug(quadraSlug);
     await findActiveCourt(quadra.id, courtId);
-    const { dates, endTime, pricePerOccurrence, totalPrice, depositAmount } = await computeQuote(
-      courtId,
-      weekday,
-      startTime,
-    );
+    const { dates, endTime, pricePerOccurrence, totalPrice } = await computeQuote(courtId, weekday, startTime);
     return {
       dates: dates.map(dateToIso),
       endTime,
       pricePerOccurrence,
       totalPrice,
-      depositAmount,
     };
   },
 
@@ -176,16 +153,13 @@ export const subscriptionService = {
 
   async create(quadraSlug: string, courtId: string, input: CreateSubscriptionInput) {
     const quadra = await findQuadraBySlug(quadraSlug);
-    const court = await findActiveCourt(quadra.id, courtId);
+    await findActiveCourt(quadra.id, courtId);
 
-    const { dates, endTime, pricePerOccurrence, totalPrice, depositAmount } = await computeQuote(
+    const { dates, endTime, pricePerOccurrence, totalPrice } = await computeQuote(
       courtId,
       input.weekday,
       input.startTime,
     );
-
-    const pixEnabled = Boolean(quadra.mercadoPagoAccessToken);
-    const holdExpiresAt = pixEnabled ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60 * 1000) : null;
 
     let subscription;
     try {
@@ -223,9 +197,7 @@ export const subscriptionService = {
               startTime: input.startTime,
               endTime,
               pricePerOccurrence,
-              depositAmount,
-              status: pixEnabled ? "AGUARDANDO_PAGAMENTO" : "ATIVA",
-              holdExpiresAt,
+              status: "ATIVA",
               cycleStartDate: dates[0],
             },
           });
@@ -239,8 +211,7 @@ export const subscriptionService = {
               customerName: input.customerName,
               customerPhone: input.customerPhone,
               totalPrice: pricePerOccurrence,
-              status: pixEnabled ? "PENDENTE_PAGAMENTO" : "CONFIRMADA",
-              holdExpiresAt,
+              status: "CONFIRMADA",
               subscriptionId: created.id,
             })),
           });
@@ -256,76 +227,11 @@ export const subscriptionService = {
       throw err;
     }
 
-    if (!pixEnabled) {
-      await notificationService.sendBookingConfirmation(
-        quadra,
-        {
-          customerName: input.customerName,
-          customerPhone: input.customerPhone,
-          date: dateToIso(dates[0]).split("-").reverse().join("/"),
-          startTime: input.startTime,
-        },
-        court.name,
-      );
-      return { ...subscription, pix: null, dates: dates.map(dateToIso), totalPrice };
-    }
-
-    try {
-      const accessToken = decryptQuadraAccessToken(quadra.mercadoPagoAccessToken!);
-      const payment = await mercadoPagoClient.createPixPayment({
-        accessToken,
-        amount: depositAmount,
-        description: `Sinal mensalista ${court.name} - ${WEEKDAY_LABELS[input.weekday]} ${input.startTime}`,
-        externalReference: subscription.id,
-        payerEmail: payerEmailFor(subscription.id),
-        notificationUrl: env.publicBaseUrl ? `${env.publicBaseUrl}/api/booking/${quadraSlug}/pix-webhook` : undefined,
-      });
-
-      const updated = await prisma.subscription.update({
-        where: { id: subscription.id },
-        data: { pixPaymentId: payment.id },
-      });
-
-      return {
-        ...updated,
-        pix: { qrCode: payment.qrCode, qrCodeBase64: payment.qrCodeBase64 },
-        dates: dates.map(dateToIso),
-        totalPrice,
-      };
-    } catch (err) {
-      await prisma.$transaction([
-        prisma.booking.updateMany({ where: { subscriptionId: subscription.id }, data: { status: "CANCELADA" } }),
-        prisma.subscription.update({ where: { id: subscription.id }, data: { status: "CANCELADA" } }),
-      ]);
-      throw err;
-    }
+    return { ...subscription, dates: dates.map(dateToIso), totalPrice };
   },
 
-  async confirmPayment(subscription: { id: string; customerName: string; customerPhone: string }, courtName: string, quadra: Parameters<typeof notificationService.sendBookingConfirmation>[0]) {
-    const updated = await prisma.subscription.update({ where: { id: subscription.id }, data: { status: "ATIVA" } });
-    await prisma.booking.updateMany({
-      where: { subscriptionId: subscription.id, status: "PENDENTE_PAGAMENTO" },
-      data: { status: "CONFIRMADA" },
-    });
-    const firstBooking = await prisma.booking.findFirst({
-      where: { subscriptionId: subscription.id },
-      orderBy: { date: "asc" },
-    });
-    if (firstBooking) {
-      await notificationService.sendBookingConfirmation(
-        quadra,
-        {
-          customerName: subscription.customerName,
-          customerPhone: subscription.customerPhone,
-          date: dateToIso(firstBooking.date).split("-").reverse().join("/"),
-          startTime: firstBooking.startTime,
-        },
-        courtName,
-      );
-    }
-    return updated;
-  },
-
+  // Legacy: subscriptions created while online Pix payment was enabled may
+  // still be AGUARDANDO_PAGAMENTO. They're released once their hold expires.
   async cancelPayment(subscriptionId: string) {
     await prisma.$transaction([
       prisma.booking.updateMany({
@@ -334,60 +240,6 @@ export const subscriptionService = {
       }),
       prisma.subscription.update({ where: { id: subscriptionId }, data: { status: "CANCELADA" } }),
     ]);
-  },
-
-  async getPaymentStatus(quadraSlug: string, subscriptionId: string, token: string) {
-    const quadra = await findQuadraBySlug(quadraSlug);
-    const subscription = await prisma.subscription.findFirst({
-      where: { id: subscriptionId, cancelToken: token, court: { quadraId: quadra.id } },
-      include: { court: { select: { name: true } } },
-    });
-    if (!subscription) {
-      throw new NotFoundError("Assinatura não encontrada");
-    }
-
-    if (subscription.status === "AGUARDANDO_PAGAMENTO" && subscription.holdExpiresAt && subscription.holdExpiresAt < new Date()) {
-      await this.cancelPayment(subscription.id);
-      return { status: "CANCELADA", expired: true };
-    }
-
-    if (subscription.status !== "AGUARDANDO_PAGAMENTO" || !subscription.pixPaymentId || !quadra.mercadoPagoAccessToken) {
-      return { status: subscription.status, expired: false };
-    }
-
-    const accessToken = decryptQuadraAccessToken(quadra.mercadoPagoAccessToken);
-    const payment = await mercadoPagoClient.getPayment(accessToken, subscription.pixPaymentId);
-
-    if (payment.status === "approved") {
-      await this.confirmPayment(subscription, subscription.court.name, quadra);
-      return { status: "ATIVA", expired: false };
-    }
-    if (payment.status === "cancelled" || payment.status === "rejected") {
-      await this.cancelPayment(subscription.id);
-      return { status: "CANCELADA", expired: false };
-    }
-    return { status: "AGUARDANDO_PAGAMENTO", expired: false };
-  },
-
-  async handlePixWebhook(quadraSlug: string, paymentId: string) {
-    const quadra = await findQuadraBySlug(quadraSlug);
-    if (!quadra.mercadoPagoAccessToken) return false;
-
-    const subscription = await prisma.subscription.findFirst({
-      where: { pixPaymentId: paymentId, court: { quadraId: quadra.id } },
-      include: { court: { select: { name: true } } },
-    });
-    if (!subscription || subscription.status !== "AGUARDANDO_PAGAMENTO") return false;
-
-    const accessToken = decryptQuadraAccessToken(quadra.mercadoPagoAccessToken);
-    const payment = await mercadoPagoClient.getPayment(accessToken, paymentId);
-
-    if (payment.status === "approved") {
-      await this.confirmPayment(subscription, subscription.court.name, quadra);
-    } else if (payment.status === "cancelled" || payment.status === "rejected") {
-      await this.cancelPayment(subscription.id);
-    }
-    return true;
   },
 
   async getByToken(quadraSlug: string, subscriptionId: string, token: string) {
@@ -506,42 +358,6 @@ export const subscriptionService = {
           },
         });
       }
-    }
-  },
-
-  async sendRenewalNotices() {
-    const today = todayBrazil();
-    const active = await prisma.subscription.findMany({
-      where: { status: "ATIVA" },
-      include: { court: { include: { quadra: true } } },
-    });
-
-    for (const sub of active) {
-      const daysSinceStart = daysBetween(sub.cycleStartDate, today);
-      const cycleIndex = Math.floor(daysSinceStart / CYCLE_DAYS);
-      const currentCycleStart = addDays(sub.cycleStartDate, cycleIndex * CYCLE_DAYS);
-      const daysIntoCycle = daysBetween(currentCycleStart, today);
-
-      if (daysIntoCycle < RENEWAL_NOTICE_DAYS) continue;
-      if (sub.lastRenewalNoticeCycleStart && dateToIso(sub.lastRenewalNoticeCycleStart) === dateToIso(currentCycleStart)) {
-        continue;
-      }
-
-      await notificationService.sendMensalistaRenewalReminder(
-        sub.court.quadra,
-        {
-          customerName: sub.customerName,
-          customerPhone: sub.customerPhone,
-          weekdayLabel: WEEKDAY_LABELS[sub.weekday],
-          startTime: sub.startTime,
-        },
-        sub.court.name,
-      );
-
-      await prisma.subscription.update({
-        where: { id: sub.id },
-        data: { lastRenewalNoticeCycleStart: currentCycleStart },
-      });
     }
   },
 

@@ -1,6 +1,5 @@
 import { createApp } from "./app";
 import { env } from "./config/env";
-import { startReminderScheduler } from "./infrastructure/scheduler/reminderScheduler";
 import { startSubscriptionScheduler } from "./infrastructure/scheduler/subscriptionScheduler";
 import { logger } from "./infrastructure/logging/logger";
 
@@ -25,6 +24,5 @@ const app = createApp();
 
 app.listen(env.port, () => {
   logger.info({ port: env.port }, "Arena180 API rodando");
-  startReminderScheduler();
   startSubscriptionScheduler();
 });

@@ -112,9 +112,6 @@ export interface PublicCourt {
 export interface PublicCourtsResponse {
   arenaName: string;
   courts: PublicCourt[];
-  pixEnabled: boolean;
-  allowDepositPayment: boolean;
-  allowFullPayment: boolean;
 }
 
 export interface Booking {
@@ -130,18 +127,12 @@ export interface Booking {
   cancelToken: string;
   depositAmount: string | null;
   paymentMode: "DEPOSITO" | "INTEGRAL" | null;
-  pix: { qrCode: string; qrCodeBase64: string } | null;
 }
 
 export interface BookingWithCourt extends Booking {
   court: { name: string };
   cancellable: boolean;
   cancelMinHoursBefore: number;
-}
-
-export interface PaymentStatus {
-  status: "CONFIRMADA" | "CANCELADA" | "PENDENTE_PAGAMENTO";
-  expired: boolean;
 }
 
 export interface MensalistaHours {
@@ -157,7 +148,6 @@ export interface MensalistaQuote {
   endTime: string;
   pricePerOccurrence: number;
   totalPrice: number;
-  depositAmount: number;
 }
 
 export interface Subscription {
@@ -172,12 +162,6 @@ export interface Subscription {
   depositAmount: string | null;
   status: "AGUARDANDO_PAGAMENTO" | "ATIVA" | "CANCELADA";
   cancelToken: string;
-  pix: { qrCode: string; qrCodeBase64: string } | null;
   dates?: string[];
   totalPrice?: number;
-}
-
-export interface SubscriptionPaymentStatus {
-  status: "AGUARDANDO_PAGAMENTO" | "ATIVA" | "CANCELADA";
-  expired: boolean;
 }

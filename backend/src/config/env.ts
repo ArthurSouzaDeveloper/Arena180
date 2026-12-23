@@ -10,7 +10,7 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
-const INSECURE_DEFAULTS = new Set(["dev-secret-change-me", "dev-token-encryption-key-change-me", "change-me"]);
+const INSECURE_DEFAULTS = new Set(["dev-secret-change-me", "change-me"]);
 
 function requiredSecret(name: string): string {
   const value = required(name);
@@ -18,7 +18,7 @@ function requiredSecret(name: string): string {
     // These placeholder values are documented in .env.example for local dev only.
     // Refusing to boot with them in a real deployment prevents an accidentally
     // unset/misconfigured secret from silently degrading to a publicly known
-    // value that lets anyone forge JWTs or decrypt stored Pix/WhatsApp tokens.
+    // value that lets anyone forge JWTs.
     if (process.env.NODE_ENV === "production") {
       throw new Error(
         `Environment variable ${name} is set to a known insecure placeholder value. Set a real secret before running in production.`,
@@ -35,6 +35,4 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
   uploadsDir: process.env.UPLOADS_DIR ?? "uploads",
   corsOrigin: required("CORS_ORIGIN"),
-  tokenEncryptionKey: requiredSecret("TOKEN_ENCRYPTION_KEY"),
-  publicBaseUrl: process.env.PUBLIC_BASE_URL ?? "",
 };
