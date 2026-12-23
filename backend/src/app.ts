@@ -22,6 +22,7 @@ import { auditRouter, userRouter } from "./presentation/routes/userRoutes";
 import mensalistaRoutes from "./presentation/routes/mensalistaRoutes";
 import arenaRoutes from "./presentation/routes/arenaRoutes";
 import { communicationRouter, reportRouter } from "./presentation/routes/reportRoutes";
+import { classRouter, tournamentRouter } from "./presentation/routes/eventRoutes";
 
 export function createApp() {
   const app = express();
@@ -67,6 +68,8 @@ export function createApp() {
   app.use("/api/arena", arenaRoutes);
   app.use("/api/relatorios", reportRouter);
   app.use("/api/comunicacao", communicationRouter);
+  app.use("/api/turmas", classRouter);
+  app.use("/api/torneios", tournamentRouter);
   app.use("/api/auditoria", auditRouter);
 
   app.use(errorHandler);

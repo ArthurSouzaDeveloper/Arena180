@@ -19,6 +19,8 @@ export const PERMISSIONS = {
   "finance.manage": ["OWNER", "MANAGER"],
   "cash.operate": ["OWNER", "MANAGER", "RECEPTION"],
   "settings.manage": ["OWNER", "MANAGER"],
+  /** Create or end classes, teachers and tournaments. Day-to-day use only needs bookings.manage. */
+  "events.manage": ["OWNER", "MANAGER"],
 } as const satisfies Record<string, readonly StaffRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -119,6 +119,8 @@ export const financeService = {
     if (!payment) throw new NotFoundError("Pagamento não encontrado");
     if (payment.voidedAt) throw new AppError("Esse pagamento já foi estornado");
     if (payment.tab && payment.tab.status !== "ABERTA") throw new AppError("A comanda já foi fechada e não pode ser estornada. Lance a devolução como despesa no financeiro.");
+    // A package already turned into class credits; undoing it is a refund, not a void.
+    if (payment.enrollmentId && !payment.period) throw new AppError("Pacote de aulas não pode ser estornado. Lance a devolução como despesa no financeiro.");
     await prisma.$transaction(async (tx) => {
       await tx.payment.update({ where: { id: paymentId }, data: { voidedAt: new Date(), voidedBy: actor.userName } });
       await auditService.record(
@@ -148,7 +150,7 @@ export const financeService = {
     const today = brazilTodayIso();
 
     const [payments, rachas, entries, played] = await Promise.all([
-      prisma.payment.findMany({ where: { quadraId, voidedAt: null, paidAt: bounds }, select: { amount: true, method: true, paidAt: true, tabId: true } }),
+      prisma.payment.findMany({ where: { quadraId, voidedAt: null, paidAt: bounds }, select: { amount: true, method: true, paidAt: true, tabId: true, enrollmentId: true, tournamentTeamId: true } }),
       prisma.racha.findMany({ where: { quadraId, status: "FECHADA", playedAt: bounds }, select: { totalValue: true, playedAt: true } }),
       prisma.financeEntry.findMany({
         where: { quadraId, voidedAt: null, paidAt: { gte: dayFrom, lte: dayTo } },
@@ -193,9 +195,12 @@ export const financeService = {
       }
     }
 
-    const bookingsReceived = money(payments.filter((p) => !p.tabId).reduce((s, p) => s + Number(p.amount), 0));
-    const tabsReceived = money(payments.filter((p) => p.tabId).reduce((s, p) => s + Number(p.amount), 0));
-    const received = money(bookingsReceived + tabsReceived + rachaTotal + otherIncome);
+    const sum = (list: typeof payments) => money(list.reduce((s, p) => s + Number(p.amount), 0));
+    const bookingsReceived = sum(payments.filter((p) => !p.tabId && !p.enrollmentId && !p.tournamentTeamId));
+    const tabsReceived = sum(payments.filter((p) => p.tabId));
+    const classesReceived = sum(payments.filter((p) => p.enrollmentId));
+    const tournamentsReceived = sum(payments.filter((p) => p.tournamentTeamId));
+    const received = money(bookingsReceived + tabsReceived + classesReceived + tournamentsReceived + rachaTotal + otherIncome);
 
     const paid = await paidByBooking(played.map((b) => b.id));
     const receivables = played
@@ -219,7 +224,7 @@ export const financeService = {
       to,
       financeStartDate: quadra.financeStartDate,
       received,
-      receivedBreakdown: { bookings: bookingsReceived, tabs: tabsReceived, rachas: rachaTotal, otherIncome: money(otherIncome) },
+      receivedBreakdown: { bookings: bookingsReceived, tabs: tabsReceived, classes: classesReceived, tournaments: tournamentsReceived, rachas: rachaTotal, otherIncome: money(otherIncome) },
       byMethod: [...byMethod.entries()].map(([method, total]) => ({ method, total })).sort((a, b) => b.total - a.total),
       expenses: money(expenses),
       expensesByCategory: [...expensesByCategory.entries()].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total),

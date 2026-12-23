@@ -1,3 +1,4 @@
+import { classService } from "../../application/services/classService";
 import { prisma } from "../../config/database";
 import { subscriptionService } from "../../application/services/subscriptionService";
 import { logger } from "../logging/logger";
@@ -13,6 +14,7 @@ export async function runSubscriptionSweep() {
     data: { status: "CANCELADA" },
   });
   await subscriptionService.extendOccurrences();
+  await classService.extendOccurrences();
 }
 
 export function startSubscriptionScheduler() {
