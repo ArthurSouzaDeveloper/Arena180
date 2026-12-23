@@ -99,6 +99,70 @@ export interface Product {
   name: string;
   price: string;
   photoUrl: string | null;
+  category: string | null;
+  stockQty: number | null;
+  minStock: number | null;
+  cost: string | null;
+}
+
+export interface StockMovement {
+  id: string;
+  type: "ENTRADA" | "VENDA" | "ESTORNO_VENDA" | "AJUSTE" | "PERDA";
+  quantity: number;
+  unitCost: string | null;
+  reason: string | null;
+  userName: string | null;
+  createdAt: string;
+}
+
+export interface TabItem {
+  id: string;
+  productId: string | null;
+  name: string;
+  unitPrice: string;
+  quantity: number;
+  addedBy: string | null;
+  canceledAt: string | null;
+  createdAt: string;
+}
+
+export interface Tab {
+  id: string;
+  number: number;
+  label: string;
+  status: "ABERTA" | "FECHADA" | "CANCELADA";
+  openedBy: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  items: TabItem[];
+  payments: Payment[];
+  total: number;
+  paid: number;
+  remaining: number;
+}
+
+export interface CashState {
+  session: { id: string; openedBy: string | null; openedAt: string; openingAmount: string };
+  byMethod: { method: PaymentMethod; total: number }[];
+  totalReceived: number;
+  cashIn: number;
+  supply: number;
+  withdrawals: number;
+  expectedCash: number;
+  movements: { id: string; type: "SANGRIA" | "SUPRIMENTO"; amount: string; reason: string; userName: string | null; createdAt: string }[];
+}
+
+export interface CashSessionSummary {
+  id: string;
+  openedBy: string | null;
+  openedAt: string;
+  closedBy: string | null;
+  closedAt: string;
+  openingAmount: string;
+  expectedAmount: string;
+  countedAmount: string;
+  difference: number;
+  notes: string | null;
 }
 
 export interface RachaItem {
@@ -319,7 +383,7 @@ export interface FinanceSummary {
   to: string;
   financeStartDate: string;
   received: number;
-  receivedBreakdown: { bookings: number; rachas: number; otherIncome: number };
+  receivedBreakdown: { bookings: number; tabs: number; rachas: number; otherIncome: number };
   byMethod: { method: PaymentMethod; total: number }[];
   expenses: number;
   expensesByCategory: { category: string; total: number }[];

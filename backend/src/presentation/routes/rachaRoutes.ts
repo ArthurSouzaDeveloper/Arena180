@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { rachaService } from "../../application/services/rachaService";
 import { asyncHandler } from "../middlewares/errorHandler";
+import { actorFrom } from "../../application/services/auditService";
 import { authMiddleware, ownerMiddleware } from "../middlewares/auth";
 
 const router = Router();
@@ -52,8 +53,7 @@ router.post(
   "/",
   asyncHandler(async (req, res) => {
     const { courtValue, playersCount, playedAt, items } = createSchema.parse(req.body);
-    const racha = await rachaService.create({
-      quadraId: req.auth!.quadraId!,
+    const racha = await rachaService.create(actorFrom(req), {
       courtValue,
       playersCount,
       playedAt,
@@ -66,7 +66,7 @@ router.post(
 router.delete(
   "/:id",
   asyncHandler(async (req, res) => {
-    await rachaService.remove(req.params.id, req.auth!.quadraId!);
+    await rachaService.remove(actorFrom(req), req.params.id);
     res.status(204).send();
   }),
 );
