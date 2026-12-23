@@ -263,7 +263,7 @@ export function BookingDetailModal({
   if (!booking) return null;
   const court = courts.find((c) => c.id === booking.courtId);
   const phoneDigits = booking.customerPhone.replace(/\D/g, "");
-  const canManage = can("bookings.manage") && booking.status === "CONFIRMADA";
+  const canManage = can("bookings.manage") && booking.status === "CONFIRMADA" && !booking.classGroupId;
   const awaitingDeposit = booking.status === "PENDENTE_PAGAMENTO" && Boolean(booking.holdExpiresAt);
   const started = new Date(`${booking.date.slice(0, 10)}T${booking.startTime}:00-03:00`) <= new Date();
 
@@ -358,6 +358,13 @@ export function BookingDetailModal({
               <strong className="num">{formatMoney(booking.depositAmount)}</strong> até{" "}
               <strong className="num">{formatDateTime(booking.holdExpiresAt!)}</strong>. Se não pagar, o horário é liberado sozinho.
             </div>
+          )}
+          {booking.classGroupId && (
+            <Link to={`/turmas?abrir=${booking.classGroupId}&aula=${booking.id}`} className="block">
+              <Button variant="primary" className="w-full">
+                Abrir a turma e marcar presença
+              </Button>
+            </Link>
           )}
           {booking.noShowAt && (
             <p className="text-sm text-ink-muted">

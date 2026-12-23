@@ -16,7 +16,8 @@ export type Permission =
   | "audit.view"
   | "finance.manage"
   | "cash.operate"
-  | "settings.manage";
+  | "settings.manage"
+  | "events.manage";
 
 export type StaffRole = "OWNER" | "MANAGER" | "RECEPTION";
 
@@ -260,6 +261,7 @@ export interface ReservationRow {
   noShowBy?: string | null;
   holdExpiresAt?: string | null;
   depositAmount?: string | null;
+  classGroupId?: string | null;
 }
 
 export interface AgendaCourt {
@@ -433,7 +435,7 @@ export interface FinanceSummary {
   to: string;
   financeStartDate: string;
   received: number;
-  receivedBreakdown: { bookings: number; tabs: number; rachas: number; otherIncome: number };
+  receivedBreakdown: { bookings: number; tabs: number; classes: number; tournaments: number; rachas: number; otherIncome: number };
   byMethod: { method: PaymentMethod; total: number }[];
   expenses: number;
   expensesByCategory: { category: string; total: number }[];
@@ -488,4 +490,77 @@ export interface CommunicationOverview {
   reminders: { id: string; customerName: string; customerPhone: string; startTime: string; endTime: string; subscriptionId: string | null; courtName: string }[];
   dues: { subscriptionId: string; customerName: string; customerPhone: string; remaining: number; games: number }[];
   inactive: { customerId: string; name: string; phone: string; lastGame: string }[];
+}
+
+export interface Teacher {
+  id: string;
+  name: string;
+  phone: string | null;
+  active: boolean;
+  _count: { classes: number };
+}
+
+export interface ClassGroupItem {
+  id: string;
+  name: string;
+  teacher: { id: string; name: string } | null;
+  court: { name: string };
+  courtId: string;
+  weekdays: number[];
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  monthlyPrice: number;
+  classPrice: number | null;
+  students: number;
+  nextDate: string | null;
+}
+
+export interface ClassStudent {
+  id: string;
+  plan: "MENSAL" | "PACOTE";
+  credits: number;
+  presences: number;
+  paidThisMonth: boolean | null;
+  customer: { id: string; name: string; phone: string | null };
+}
+
+export interface ClassGroupDetail extends Omit<ClassGroupItem, "students" | "nextDate"> {
+  teacher: { id: string; name: string; phone: string | null } | null;
+  month: string;
+  students: ClassStudent[];
+  sessions: { id: string; date: string; startTime: string; endTime: string; attendances: { enrollmentId: string; present: boolean }[] }[];
+}
+
+export type TournamentStatus = "INSCRICOES" | "EM_ANDAMENTO" | "ENCERRADO";
+
+export interface TournamentItem {
+  id: string;
+  name: string;
+  sport: string | null;
+  format: "MATA_MATA" | "PONTOS_CORRIDOS";
+  startDate: string;
+  entryFee: number | null;
+  status: TournamentStatus;
+  teams: number;
+}
+
+export interface TournamentMatch {
+  id: string;
+  round: number;
+  position: number;
+  teamAId: string | null;
+  teamBId: string | null;
+  scoreA: number | null;
+  scoreB: number | null;
+  winnerId: string | null;
+  courtName: string | null;
+  scheduledAt: string | null;
+}
+
+export interface TournamentDetail extends Omit<TournamentItem, "teams"> {
+  teams: { id: string; name: string; contactName: string | null; contactPhone: string | null; paid: boolean; paymentId: string | null }[];
+  matches: TournamentMatch[];
+  standings: { teamId: string; name: string; played: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDiff: number; points: number }[] | null;
+  champion: string | null;
 }

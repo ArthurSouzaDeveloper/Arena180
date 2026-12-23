@@ -277,7 +277,16 @@ export function FinancePage() {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {s ? (
           <>
-            <Stat label="Entradas" value={formatMoney(s.received)} hint={`${formatMoney(s.receivedBreakdown.bookings)} reservas · ${formatMoney(s.receivedBreakdown.tabs)} bar · ${formatMoney(s.receivedBreakdown.rachas)} rachas`} />
+            <Stat label="Entradas" value={formatMoney(s.received)} hint={[
+                ["reservas", s.receivedBreakdown.bookings],
+                ["bar", s.receivedBreakdown.tabs],
+                ["aulas", s.receivedBreakdown.classes],
+                ["torneios", s.receivedBreakdown.tournaments],
+                ["rachas", s.receivedBreakdown.rachas],
+              ]
+                .filter(([label, v]) => Number(v) > 0 || label === "reservas")
+                .map(([label, v]) => `${formatMoney(v as number)} ${label}`)
+                .join(" · ")} />
             <Stat label="Despesas" value={formatMoney(s.expenses)} />
             <Stat label="Saldo do período" value={formatMoney(s.balance)} tone={s.balance < 0 ? "bad" : "ok"} />
             <Stat label="A receber" value={formatMoney(s.receivablesTotal)} tone={s.receivablesTotal > 0 ? "warn" : undefined} hint={`${s.receivables.length} ${s.receivables.length === 1 ? "jogo" : "jogos"} sem pagamento completo`} />

@@ -65,7 +65,8 @@ function cellsFor(court: AgendaCourt, bookings: Booking[], isToday: boolean, isP
 }
 
 /** Colour of a booking on the grid: waiting for a deposit, no-show, mensalista or a regular game. */
-function bookingTone(b: { status: string; subscriptionId: string | null; noShowAt?: string | null }) {
+function bookingTone(b: { status: string; subscriptionId: string | null; noShowAt?: string | null; classGroupId?: string | null }) {
+  if (b.classGroupId) return { box: "border-ok/30 bg-ok-soft", text: "text-ok", note: "aula" };
   if (b.status === "PENDENTE_PAGAMENTO") return { box: "border-dashed border-warn/60 bg-warn-soft", text: "text-warn", note: "aguardando sinal" };
   if (b.noShowAt) return { box: "border-bad/30 bg-bad-soft", text: "text-bad", note: "faltou" };
   if (b.subscriptionId) return { box: "border-mens/30 bg-mens-soft", text: "text-mens", note: "" };
@@ -171,6 +172,7 @@ export function AgendaPage() {
         <div className="ml-auto hidden items-center gap-4 text-xs text-ink-muted md:flex">
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-brand/30 bg-brand-soft" />Avulsa</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-mens/30 bg-mens-soft" />Mensalista</span>
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-ok/30 bg-ok-soft" />Aula</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm border border-dashed border-warn/60 bg-warn-soft" />Aguardando sinal</span>
           <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-stripes border border-line" />Bloqueado</span>
         </div>

@@ -44,6 +44,7 @@ const BOOKING_ADMIN_SELECT = {
   noShowAt: true,
   noShowBy: true,
   holdExpiresAt: true,
+  classGroupId: true,
 } satisfies Prisma.BookingSelect;
 
 async function findQuadraBySlug(slug: string) {

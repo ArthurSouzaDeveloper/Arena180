@@ -1,3 +1,5 @@
+import { ClassesPage } from "./pages/ClassesPage";
+import { TournamentsPage } from "./pages/TournamentsPage";
 import { ReportsPage } from "./pages/ReportsPage";
 import { CommunicationPage } from "./pages/CommunicationPage";
 import { MensalistasPage } from "./pages/MensalistasPage";
@@ -46,6 +48,8 @@ export default function App() {
           <Route path="/financeiro" element={<RequirePermission permission="finance.manage"><FinancePage /></RequirePermission>} />
           <Route path="/reservas" element={<ReservationsPage />} />
           <Route path="/mensalistas" element={<MensalistasPage />} />
+          <Route path="/turmas" element={<ClassesPage />} />
+          <Route path="/torneios" element={<TournamentsPage />} />
           <Route path="/relatorios" element={<RequirePermission permission="revenue.view"><ReportsPage /></RequirePermission>} />
           <Route path="/comunicacao" element={<RequirePermission permission="customers.manage"><CommunicationPage /></RequirePermission>} />
           <Route path="/rachas/nova" element={<NewRachaPage />} />
