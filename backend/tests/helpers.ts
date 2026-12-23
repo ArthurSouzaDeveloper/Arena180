@@ -8,7 +8,7 @@ export const app = createApp();
 
 export async function resetDatabase() {
   await prisma.$executeRawUnsafe(
-    `TRUNCATE TABLE "payments", "finance_entries", "audit_events", "customers", "racha_items", "rachas", "products", "bookings", "subscriptions", "court_blocks", "court_hours", "courts", "users", "quadras" CASCADE`,
+    `TRUNCATE TABLE "stock_movements", "tab_items", "cash_movements", "payments", "tabs", "cash_sessions", "finance_entries", "audit_events", "customers", "racha_items", "rachas", "products", "bookings", "subscriptions", "court_blocks", "court_hours", "courts", "users", "quadras" CASCADE`,
   );
 }
 

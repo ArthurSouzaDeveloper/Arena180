@@ -3,6 +3,7 @@ import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addDaysIso, brazilTodayIso, toBrazilDateTime } from "../../domain/time";
 import { Actor, auditService } from "./auditService";
+import { openSessionId } from "./cashService";
 
 export const METHOD_LABELS: Record<PaymentMethod, string> = {
   DINHEIRO: "Dinheiro",
@@ -87,6 +88,7 @@ export const financeService = {
             amount: input.amount,
             method: input.method,
             notes: input.notes || null,
+            cashSessionId: await openSessionId(tx, actor.quadraId),
             receivedById: actor.userId,
             receivedBy: actor.userName,
           },
@@ -108,9 +110,10 @@ export const financeService = {
   },
 
   async voidPayment(actor: Actor, paymentId: string) {
-    const payment = await prisma.payment.findFirst({ where: { id: paymentId, quadraId: actor.quadraId }, include: { booking: true } });
+    const payment = await prisma.payment.findFirst({ where: { id: paymentId, quadraId: actor.quadraId }, include: { booking: true, tab: true } });
     if (!payment) throw new NotFoundError("Pagamento não encontrado");
     if (payment.voidedAt) throw new AppError("Esse pagamento já foi estornado");
+    if (payment.tab && payment.tab.status !== "ABERTA") throw new AppError("A comanda já foi fechada e não pode ser estornada. Lance a devolução como despesa no financeiro.");
     await prisma.$transaction(async (tx) => {
       await tx.payment.update({ where: { id: paymentId }, data: { voidedAt: new Date(), voidedBy: actor.userName } });
       await auditService.record(
@@ -119,7 +122,7 @@ export const financeService = {
           action: "payment.void",
           entity: "booking",
           entityId: payment.bookingId ?? undefined,
-          summary: `Estornou ${fmtMoney(money(payment.amount))} (${METHOD_LABELS[payment.method]})${payment.booking ? ` de ${payment.booking.customerName}` : ""}`,
+          summary: `Estornou ${fmtMoney(money(payment.amount))} (${METHOD_LABELS[payment.method]})${payment.booking ? ` de ${payment.booking.customerName}` : payment.tab ? ` da comanda ${payment.tab.number}` : ""}`,
         },
         tx,
       );
@@ -140,7 +143,7 @@ export const financeService = {
     const today = brazilTodayIso();
 
     const [payments, rachas, entries, played] = await Promise.all([
-      prisma.payment.findMany({ where: { quadraId, voidedAt: null, paidAt: bounds }, select: { amount: true, method: true, paidAt: true } }),
+      prisma.payment.findMany({ where: { quadraId, voidedAt: null, paidAt: bounds }, select: { amount: true, method: true, paidAt: true, tabId: true } }),
       prisma.racha.findMany({ where: { quadraId, status: "FECHADA", playedAt: bounds }, select: { totalValue: true, playedAt: true } }),
       prisma.financeEntry.findMany({
         where: { quadraId, voidedAt: null, paidAt: { gte: dayFrom, lte: dayTo } },
@@ -185,8 +188,9 @@ export const financeService = {
       }
     }
 
-    const bookingsReceived = money(payments.reduce((s, p) => s + Number(p.amount), 0));
-    const received = money(bookingsReceived + rachaTotal + otherIncome);
+    const bookingsReceived = money(payments.filter((p) => !p.tabId).reduce((s, p) => s + Number(p.amount), 0));
+    const tabsReceived = money(payments.filter((p) => p.tabId).reduce((s, p) => s + Number(p.amount), 0));
+    const received = money(bookingsReceived + tabsReceived + rachaTotal + otherIncome);
 
     const paid = await paidByBooking(played.map((b) => b.id));
     const receivables = played
@@ -210,7 +214,7 @@ export const financeService = {
       to,
       financeStartDate: quadra.financeStartDate,
       received,
-      receivedBreakdown: { bookings: bookingsReceived, rachas: rachaTotal, otherIncome: money(otherIncome) },
+      receivedBreakdown: { bookings: bookingsReceived, tabs: tabsReceived, rachas: rachaTotal, otherIncome: money(otherIncome) },
       byMethod: [...byMethod.entries()].map(([method, total]) => ({ method, total })).sort((a, b) => b.total - a.total),
       expenses: money(expenses),
       expensesByCategory: [...expensesByCategory.entries()].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total),

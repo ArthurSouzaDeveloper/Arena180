@@ -17,6 +17,7 @@ import superadminRoutes from "./presentation/routes/superadminRoutes";
 import bookingsAdminRoutes from "./presentation/routes/bookingsAdminRoutes";
 import customerRoutes from "./presentation/routes/customerRoutes";
 import financeRoutes from "./presentation/routes/financeRoutes";
+import { cashRouter, tabRouter } from "./presentation/routes/barRoutes";
 import { auditRouter, userRouter } from "./presentation/routes/userRoutes";
 
 export function createApp() {
@@ -56,6 +57,8 @@ export function createApp() {
   app.use("/api/reservas", bookingsAdminRoutes);
   app.use("/api/clientes", customerRoutes);
   app.use("/api/financeiro", financeRoutes);
+  app.use("/api/comandas", tabRouter);
+  app.use("/api/caixa", cashRouter);
   app.use("/api/usuarios", userRouter);
   app.use("/api/auditoria", auditRouter);
 
