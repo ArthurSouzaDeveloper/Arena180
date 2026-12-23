@@ -12,7 +12,7 @@ describe("mensalistas", () => {
 
     const created = await request(app)
       .post(`/api/booking/${slug}/courts/${court.id}/mensalista`)
-      .send({ weekday, startTime: "20:00", customerName: "Mensalista", customerPhone: "11988887777" });
+      .send({ weekday, startTime: "20:00", customerName: "Mensalista", customerPhone: "11988887777", acceptedPrivacy: true });
     expect(created.status).toBe(201);
     const initial = await prisma.booking.count({ where: { subscriptionId: created.body.id } });
     expect(initial).toBeGreaterThan(0);

@@ -116,7 +116,8 @@ interface InsertBookingParams {
   startTime: string;
   endTime: string;
   totalPrice: number;
-  customer: { id?: string; name: string; phone: string };
+  /** privacyAccepted: the person ticked the privacy notice on the public page. */
+  customer: { id?: string; name: string; phone: string; privacyAccepted?: boolean };
   source: "ONLINE" | "BALCAO";
   notes?: string | null;
   createdById?: string;
@@ -151,7 +152,7 @@ async function insertBooking(p: InsertBookingParams) {
           throw new ConflictError("Esse horário acabou de ser reservado. Escolha outro.");
         }
 
-        const customerId = p.customer.id ?? (await customerService.linkByPhone(tx, p.quadraId, p.customer.name, p.customer.phone));
+        const customerId = p.customer.id ?? (await customerService.linkByPhone(tx, p.quadraId, p.customer.name, p.customer.phone, { privacyAccepted: p.customer.privacyAccepted }));
 
         return tx.booking.create({
           data: {
@@ -199,7 +200,25 @@ export const bookingService = {
         mensalistaHourlyRate: true,
       },
     });
-    return { arenaName: quadra.name, contactPhone: quadra.contactPhone, courts };
+    return {
+      arenaName: quadra.name,
+      contactPhone: quadra.contactPhone,
+      brand: {
+        logoUrl: quadra.logoUrl,
+        coverUrl: quadra.coverUrl,
+        color: quadra.brandColor,
+        about: quadra.about,
+        address: quadra.address,
+        instagram: quadra.instagram,
+      },
+      courts,
+    };
+  },
+
+  /** What the privacy notice on the public page needs to name. */
+  async privacyInfo(quadraSlug: string) {
+    const quadra = await findQuadraBySlug(quadraSlug);
+    return { arenaName: quadra.name, contactPhone: quadra.contactPhone, privacyEmail: quadra.privacyEmail, address: quadra.address };
   },
 
   async availability(quadraSlug: string, courtId: string, date: string) {
@@ -288,7 +307,7 @@ export const bookingService = {
       startTime: input.startTime,
       endTime,
       totalPrice,
-      customer: { name: input.customerName, phone: input.customerPhone },
+      customer: { name: input.customerName, phone: input.customerPhone, privacyAccepted: true },
       source: "ONLINE",
       deposit: deposit ?? undefined,
     });

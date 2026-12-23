@@ -9,13 +9,24 @@ const router = Router();
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida");
 
+/** The public page shows the arena's privacy notice; booking means ticking it. */
+const privacyAccepted = z.literal(true, { errorMap: () => ({ message: "Para reservar, aceite o aviso de privacidade" }) });
+
 const createSchema = z.object({
   date: dateSchema,
   startTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido"),
   withExtraBlock: z.boolean().optional(),
   customerName: z.string().min(1),
   customerPhone: z.string().min(1),
+  acceptedPrivacy: privacyAccepted,
 });
+
+router.get(
+  "/:quadraSlug/privacy",
+  asyncHandler(async (req, res) => {
+    res.json(await bookingService.privacyInfo(req.params.quadraSlug));
+  }),
+);
 
 router.get(
   "/:quadraSlug/courts",
@@ -96,6 +107,7 @@ const quoteQuerySchema = weekdayQuerySchema.extend({
 const createSubscriptionSchema = quoteQuerySchema.extend({
   customerName: z.string().min(1),
   customerPhone: z.string().min(1),
+  acceptedPrivacy: privacyAccepted,
 });
 
 router.get(

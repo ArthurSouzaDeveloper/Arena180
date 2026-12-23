@@ -200,7 +200,8 @@ interface InsertSubscriptionParams {
   endTime: string;
   dates: Date[];
   pricePerOccurrence: number;
-  customer: { id?: string; name: string; phone: string };
+  /** privacyAccepted: the person ticked the privacy notice on the public page. */
+  customer: { id?: string; name: string; phone: string; privacyAccepted?: boolean };
 }
 
 /** Creates the subscription and its first cycle of games, all or nothing, re-checking every date. */
@@ -222,7 +223,7 @@ async function insertSubscription(p: InsertSubscriptionParams) {
           }
         }
 
-        const customerId = p.customer.id ?? (await customerService.linkByPhone(tx, p.quadraId, p.customer.name, p.customer.phone));
+        const customerId = p.customer.id ?? (await customerService.linkByPhone(tx, p.quadraId, p.customer.name, p.customer.phone, { privacyAccepted: p.customer.privacyAccepted }));
 
         const created = await tx.subscription.create({
           data: {
@@ -313,7 +314,7 @@ export const subscriptionService = {
       endTime,
       dates,
       pricePerOccurrence,
-      customer: { name: input.customerName, phone: input.customerPhone },
+      customer: { name: input.customerName, phone: input.customerPhone, privacyAccepted: true },
     });
 
     return { ...subscription, dates: dates.map(dateToIso), totalPrice };

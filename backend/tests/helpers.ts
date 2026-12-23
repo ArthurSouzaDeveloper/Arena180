@@ -54,7 +54,7 @@ export function dayFromToday(days: number) {
 export function book(slug: string, courtId: string, date: string, startTime: string, name = "Cliente Teste", phone = "11999990000") {
   return request(app)
     .post(`/api/booking/${slug}/courts/${courtId}`)
-    .send({ date, startTime, customerName: name, customerPhone: phone });
+    .send({ date, startTime, customerName: name, customerPhone: phone, acceptedPrivacy: true });
 }
 
 export { prisma, request };

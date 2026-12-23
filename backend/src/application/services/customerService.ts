@@ -45,12 +45,19 @@ export const customerService = {
    * Finds the arena's customer with this phone, or creates one. Called inside
    * the booking transaction so every booking is linked to a customer.
    */
-  async linkByPhone(client: Client, quadraId: string, name: string, rawPhone: string) {
+  async linkByPhone(client: Client, quadraId: string, name: string, rawPhone: string, opts: { privacyAccepted?: boolean } = {}) {
     const phone = normalizePhone(rawPhone);
     if (!phone) return null;
+    const acceptedAt = opts.privacyAccepted ? new Date() : null;
     const existing = await client.customer.findUnique({ where: { quadraId_phone: { quadraId, phone } } });
-    if (existing) return existing.id;
-    const created = await client.customer.create({ data: { quadraId, name: name.trim(), phone } });
+    if (existing) {
+      // Keeps the first acceptance: that is when the arena started holding the data on that basis.
+      if (acceptedAt && !existing.privacyAcceptedAt) {
+        await client.customer.update({ where: { id: existing.id }, data: { privacyAcceptedAt: acceptedAt } });
+      }
+      return existing.id;
+    }
+    const created = await client.customer.create({ data: { quadraId, name: name.trim(), phone, privacyAcceptedAt: acceptedAt } });
     return created.id;
   },
 
@@ -182,7 +189,7 @@ export const customerService = {
     await auditService.record(actor, { action: "customer.export", entity: "customer", entityId: id, summary: `Exportou os dados de ${customer.name}` });
     return {
       exportedAt: new Date().toISOString(),
-      customer: { name: customer.name, phone: customer.phone, email: customer.email, notes: customer.notes, createdAt: customer.createdAt },
+      customer: { name: customer.name, phone: customer.phone, email: customer.email, notes: customer.notes, createdAt: customer.createdAt, privacyAcceptedAt: customer.privacyAcceptedAt },
       bookings: customer.bookings.map((b) => ({ court: b.court.name, date: b.date, startTime: b.startTime, endTime: b.endTime, totalPrice: b.totalPrice, status: b.status })),
       subscriptions: customer.subscriptions.map((s) => ({ court: s.court.name, weekday: s.weekday, startTime: s.startTime, endTime: s.endTime, status: s.status })),
     };
