@@ -35,4 +35,10 @@ export const env = {
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? "7d",
   uploadsDir: process.env.UPLOADS_DIR ?? "uploads",
   corsOrigin: required("CORS_ORIGIN"),
+  /** Monthly fee of arenas that sign up on their own. 0 turns billing off for them. */
+  saasMonthlyFee: Number(process.env.SAAS_MONTHLY_FEE ?? 0),
+  /** Where arenas pay Arena180 (Pix key or bank details), shown on their billing screen. */
+  saasPaymentInstructions: process.env.SAAS_PAYMENT_INSTRUCTIONS ?? "",
+  /** Lets anyone create an arena at /cadastro. Off unless set to "true". */
+  publicSignup: process.env.PUBLIC_SIGNUP === "true",
 };

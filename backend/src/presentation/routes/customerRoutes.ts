@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { customerService } from "../../application/services/customerService";
+import { customerImportService, IMPORT_LIMIT } from "../../application/services/customerImportService";
 import { actorFrom } from "../../application/services/auditService";
 import { asyncHandler } from "../middlewares/errorHandler";
 import { authMiddleware, requirePermission, staffMiddleware } from "../middlewares/auth";
@@ -35,6 +36,20 @@ router.post(
   "/",
   asyncHandler(async (req, res) => {
     res.status(201).json(await customerService.create(actorFrom(req), customerSchema.parse(req.body)));
+  }),
+);
+
+router.post(
+  "/importar",
+  asyncHandler(async (req, res) => {
+    const cell = z.union([z.string(), z.number()]).nullable().optional().transform((v) => (v === null || v === undefined ? null : String(v).slice(0, 200)));
+    const { rows, dryRun } = z
+      .object({
+        rows: z.array(z.object({ name: cell, phone: cell, email: cell })).max(IMPORT_LIMIT, `Importe até ${IMPORT_LIMIT} clientes por vez`),
+        dryRun: z.boolean().default(true),
+      })
+      .parse(req.body);
+    res.json(await customerImportService.run(actorFrom(req), rows, dryRun));
   }),
 );
 

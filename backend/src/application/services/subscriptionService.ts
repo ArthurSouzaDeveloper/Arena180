@@ -1,7 +1,8 @@
+import { onlineBookingPaused } from "../../domain/billing";
 import { PaymentMethod, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
-import { addMinutes, overlaps, toBrazilDateTime } from "../../domain/time";
+import { addMinutes, brazilTodayIso, overlaps, toBrazilDateTime } from "../../domain/time";
 import { logger } from "../../infrastructure/logging/logger";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
@@ -299,6 +300,10 @@ export const subscriptionService = {
   async create(quadraSlug: string, courtId: string, input: CreateSubscriptionInput) {
     const quadra = await findQuadraBySlug(quadraSlug);
     await findActiveCourt(quadra.id, courtId);
+
+    if (onlineBookingPaused(quadra, brazilTodayIso())) {
+      throw new AppError("As reservas online desta arena estão pausadas. Fale direto com a arena.", 403);
+    }
 
     const { dates, endTime, pricePerOccurrence, totalPrice } = await computeQuote(
       courtId,

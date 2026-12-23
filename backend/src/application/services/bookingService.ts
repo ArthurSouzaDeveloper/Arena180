@@ -1,3 +1,4 @@
+import { onlineBookingPaused } from "../../domain/billing";
 import { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
@@ -203,6 +204,7 @@ export const bookingService = {
     return {
       arenaName: quadra.name,
       contactPhone: quadra.contactPhone,
+      bookingPaused: onlineBookingPaused(quadra, brazilTodayIso()),
       brand: {
         logoUrl: quadra.logoUrl,
         coverUrl: quadra.coverUrl,
@@ -276,6 +278,10 @@ export const bookingService = {
   async create(quadraSlug: string, courtId: string, input: CreateBookingInput) {
     const quadra = await findQuadraBySlug(quadraSlug);
     const court = await findActiveCourt(quadra.id, courtId);
+
+    if (onlineBookingPaused(quadra, brazilTodayIso())) {
+      throw new AppError("As reservas online desta arena estão pausadas. Fale direto com a arena.", 403);
+    }
 
     const weekday = weekdayOf(input.date);
     const hours = await prisma.courtHours.findUnique({

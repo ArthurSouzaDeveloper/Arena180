@@ -9,4 +9,6 @@ export function applyTestEnv() {
   process.env.JWT_SECRET = "test-secret";
   process.env.CORS_ORIGIN = "http://localhost:5173";
   process.env.LOG_LEVEL = "silent";
+  process.env.PUBLIC_SIGNUP = "true";
+  process.env.SAAS_MONTHLY_FEE = "149";
 }

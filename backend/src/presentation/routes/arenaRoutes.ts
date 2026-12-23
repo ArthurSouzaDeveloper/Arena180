@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import { arenaService } from "../../application/services/arenaService";
+import { billingService } from "../../application/services/billingService";
+import { signupService } from "../../application/services/signupService";
 import { actorFrom } from "../../application/services/auditService";
 import { asyncHandler } from "../middlewares/errorHandler";
 import { saveValidatedImage, upload } from "../../config/upload";
@@ -15,6 +17,22 @@ router.get(
   "/",
   asyncHandler(async (req, res) => {
     res.json(await arenaService.get(req.auth!.quadraId!));
+  }),
+);
+
+router.get(
+  "/assinatura",
+  requirePermission("settings.manage"),
+  asyncHandler(async (req, res) => {
+    res.json(await billingService.forArena(req.auth!.quadraId!));
+  }),
+);
+
+router.get(
+  "/primeiros-passos",
+  requirePermission("settings.manage"),
+  asyncHandler(async (req, res) => {
+    res.json(await signupService.firstSteps(req.auth!.quadraId!));
   }),
 );
 

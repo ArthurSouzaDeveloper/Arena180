@@ -21,6 +21,7 @@ import { cashRouter, tabRouter } from "./presentation/routes/barRoutes";
 import { auditRouter, userRouter } from "./presentation/routes/userRoutes";
 import mensalistaRoutes from "./presentation/routes/mensalistaRoutes";
 import arenaRoutes from "./presentation/routes/arenaRoutes";
+import signupRoutes from "./presentation/routes/signupRoutes";
 import { communicationRouter, reportRouter } from "./presentation/routes/reportRoutes";
 import { classRouter, tournamentRouter } from "./presentation/routes/eventRoutes";
 
@@ -34,7 +35,7 @@ export function createApp() {
   app.use(requestLogger);
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
   app.use(cors({ origin: env.corsOrigin }));
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
   app.use("/uploads", express.static(path.resolve(process.cwd(), env.uploadsDir)));
 
   // Used by the container healthcheck and the external uptime monitor: it
@@ -58,6 +59,7 @@ export function createApp() {
   app.use("/api/courts", courtRoutes);
   app.use("/api/booking", bookingRoutes);
   app.use("/api/superadmin", superadminRoutes);
+  app.use("/api/cadastro", signupRoutes);
   app.use("/api/reservas", bookingsAdminRoutes);
   app.use("/api/clientes", customerRoutes);
   app.use("/api/financeiro", financeRoutes);

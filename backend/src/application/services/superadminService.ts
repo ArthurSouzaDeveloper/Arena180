@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "../../config/database";
 import { AppError, NotFoundError } from "../../domain/errors";
+import { billingService } from "./billingService";
 
 interface CreateArenaInput {
   name: string;
@@ -20,16 +21,20 @@ const ARENA_SELECT = {
   slug: true,
   active: true,
   createdAt: true,
+  monthlyFee: true,
+  trialEndsAt: true,
+  paidUntil: true,
   users: { where: { role: "OWNER" as const }, select: { id: true, name: true, email: true } },
   _count: { select: { courts: true, rachas: true } },
 };
 
 export const superadminService = {
   async listArenas() {
-    return prisma.quadra.findMany({
+    const arenas = await prisma.quadra.findMany({
       orderBy: { createdAt: "desc" },
       select: ARENA_SELECT,
     });
+    return arenas.map((a) => ({ ...a, billing: billingService.stateOf(a) }));
   },
 
   async createArena({ name, slug, adminName, adminEmail, adminPassword }: CreateArenaInput) {

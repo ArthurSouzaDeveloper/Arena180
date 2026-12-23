@@ -4,6 +4,9 @@ import { env } from "../../config/env";
 import { ForbiddenError, UnauthorizedError } from "../../domain/errors";
 import { can, Permission, STAFF_ROLES } from "../../domain/permissions";
 import { prisma } from "../../config/database";
+import { AppError } from "../../domain/errors";
+import { billingState } from "../../domain/billing";
+import { brazilTodayIso } from "../../domain/time";
 
 export interface AuthPayload {
   userId: string;
@@ -54,7 +57,7 @@ export function staffMiddleware(req: Request, _res: Response, next: NextFunction
   prisma.user
     .findUnique({
       where: { id: req.auth.userId },
-      select: { name: true, role: true, active: true, quadraId: true, quadra: { select: { active: true } } },
+      select: { name: true, role: true, active: true, quadraId: true, quadra: { select: { active: true, monthlyFee: true, trialEndsAt: true, paidUntil: true } } },
     })
     .then((user) => {
       if (!user || !user.active || !user.quadraId || !STAFF_ROLES.includes(user.role as never)) {
@@ -63,6 +66,11 @@ export function staffMiddleware(req: Request, _res: Response, next: NextFunction
       }
       if (!user.quadra?.active) {
         next(new UnauthorizedError("Esta arena está desativada. Fale com o suporte."));
+        return;
+      }
+      // Blocked for non-payment: reading and exporting still work, changes don't.
+      if (req.method !== "GET" && billingState(user.quadra, brazilTodayIso()).status === "BLOQUEADA") {
+        next(new AppError("A mensalidade do Arena180 está vencida. Regularize em Configurações > Assinatura para voltar a fazer alterações.", 402));
         return;
       }
       req.auth = { userId: req.auth!.userId, quadraId: user.quadraId, role: user.role as AuthPayload["role"], userName: user.name };

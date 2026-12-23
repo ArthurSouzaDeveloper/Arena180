@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { superadminService } from "../../application/services/superadminService";
+import { billingService } from "../../application/services/billingService";
 import { asyncHandler } from "../middlewares/errorHandler";
 import { authMiddleware, superadminMiddleware } from "../middlewares/auth";
 
@@ -47,6 +48,31 @@ router.put(
     const { active } = activeSchema.parse(req.body);
     const arena = await superadminService.setActive(req.params.id, active);
     res.json(arena);
+  }),
+);
+
+router.get(
+  "/arenas/:id/assinatura",
+  asyncHandler(async (req, res) => {
+    res.json(await billingService.forArena(req.params.id));
+  }),
+);
+
+router.put(
+  "/arenas/:id/mensalidade",
+  asyncHandler(async (req, res) => {
+    const { monthlyFee } = z.object({ monthlyFee: z.coerce.number().min(0).max(100000) }).parse(req.body);
+    res.json(await billingService.setFee(req.params.id, monthlyFee));
+  }),
+);
+
+router.post(
+  "/arenas/:id/pagamentos",
+  asyncHandler(async (req, res) => {
+    const data = z
+      .object({ months: z.coerce.number().int().min(1).max(12), amount: z.coerce.number().min(0).max(1000000), note: z.string().max(200).optional() })
+      .parse(req.body);
+    res.status(201).json(await billingService.registerPayment(req.params.id, req.auth!.userId, data));
   }),
 );
 

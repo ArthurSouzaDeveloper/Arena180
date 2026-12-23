@@ -48,10 +48,19 @@ model Quadra {
   /// E-mail the arena answers LGPD requests on (shown on the privacy notice).
   privacyEmail String? @map("privacy_email")
 
+  /// Arena180's own charge to the arena (SaaS). Zero means the arena is not
+  /// billed, which is the case of every arena created before billing existed.
+  monthlyFee  Decimal   @default(0) @map("monthly_fee") @db.Decimal(10, 2)
+  /// End of the free trial of arenas that signed up on their own.
+  trialEndsAt DateTime? @map("trial_ends_at") @db.Date
+  /// Last day covered by the payments registered so far.
+  paidUntil   DateTime? @map("paid_until") @db.Date
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   users        User[]
+  saasPayments SaasPayment[]
   products     Product[]
   rachas       Racha[]
   courts       Court[]
@@ -683,4 +692,24 @@ model TournamentMatch {
 
   @@unique([tournamentId, round, position])
   @@map("tournament_matches")
+}
+
+/// A payment of the Arena180 monthly fee, registered by the superadmin.
+/// There is no payment gateway: the arena pays by Pix or transfer and the
+/// superadmin records it here, which pushes paid_until forward.
+model SaasPayment {
+  id          String   @id @default(uuid())
+  quadraId    String   @map("quadra_id")
+  amount      Decimal  @db.Decimal(10, 2)
+  months      Int
+  coversFrom  DateTime @map("covers_from") @db.Date
+  coversUntil DateTime @map("covers_until") @db.Date
+  note        String?
+  createdById String?  @map("created_by_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  quadra Quadra @relation(fields: [quadraId], references: [id], onDelete: Cascade)
+
+  @@index([quadraId, createdAt])
+  @@map("saas_payments")
 }
