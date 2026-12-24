@@ -59,7 +59,7 @@ export function NewRachaPage() {
 
   return (
     <div>
-      <PageHeader title="Nova racha" description="Soma da quadra e do consumo do grupo, com o valor devido por jogador." />
+      <PageHeader title="Nova racha" />
 
       <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -72,7 +72,7 @@ export function NewRachaPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Consumo do grupo" description="Adicione cada item consumido." />
+            <CardHeader title="Consumo do grupo" />
             {products === null ? (
               <div className="space-y-2">
                 <Skeleton className="h-12" />

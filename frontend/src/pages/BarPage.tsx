@@ -453,7 +453,6 @@ export function BarPage() {
     <div className="space-y-5">
       <PageHeader
         title="Bar e caixa"
-        description="Comandas abertas, vendas do bar e movimentação de caixa do turno."
         actions={
           <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setNewOpen(true)}>
             Nova comanda

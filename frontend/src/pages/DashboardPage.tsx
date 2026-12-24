@@ -155,7 +155,6 @@ export function DashboardPage() {
       <Card>
         <CardHeader
           title="Jogos de hoje"
-          description="Reservas confirmadas e mensalistas do dia, em ordem de horário."
           actions={
             <Link to="/agenda" className="text-sm font-semibold text-brand hover:text-brand-hover">
               Ver na agenda

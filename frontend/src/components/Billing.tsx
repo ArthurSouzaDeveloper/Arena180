@@ -80,7 +80,7 @@ export function SubscriptionCard() {
   return (
     <Card>
       <div id="assinatura" className="scroll-mt-24" />
-      <CardHeader title="Assinatura do Arena180" description="Mensalidade referente ao uso do sistema." actions={badge && <Badge tone={badge.tone}>{badge.label}</Badge>} />
+      <CardHeader title="Assinatura do Arena180" actions={badge && <Badge tone={badge.tone}>{badge.label}</Badge>} />
       {!info ? (
         <Skeleton className="h-24 w-full" />
       ) : (

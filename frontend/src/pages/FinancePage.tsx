@@ -234,7 +234,6 @@ export function FinancePage() {
     <div className="space-y-6">
       <PageHeader
         title="Financeiro"
-        description="Entradas, despesas e o que os clientes ainda devem."
         actions={
           <>
             <Button onClick={() => setEntryModal("RECEITA")}>Nova receita</Button>
@@ -465,7 +464,7 @@ export function FinancePage() {
 
       {closings && closings.length > 0 && (
         <Card>
-          <CardHeader title="Fechamentos de caixa" description="Valor esperado em caixa e valor conferido em cada turno." />
+          <CardHeader title="Fechamentos de caixa" />
           <ul className="divide-y divide-line-soft">
             {closings.slice(0, 10).map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">

@@ -29,7 +29,7 @@ export function RachaHistoryPage() {
 
   return (
     <div>
-      <PageHeader title="Histórico de rachas" description="Contas encerradas, com quadra, consumo e valor por jogador." actions={newButton} />
+      <PageHeader title="Histórico de rachas" actions={newButton} />
       {rachas === null ? (
         <Card>
           <SkeletonRows />

@@ -44,7 +44,6 @@ export function TournamentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Torneios"
-        description="Inscrição dos times, chaveamento ou tabela, e placar de cada jogo."
         actions={
           can("events.manage") && (
             <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>

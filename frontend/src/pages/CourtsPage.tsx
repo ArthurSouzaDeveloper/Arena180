@@ -463,7 +463,7 @@ export function CourtsPage() {
 
   return (
     <div>
-      <PageHeader title="Quadras" description="Preços, horários de funcionamento, bloqueios e mensalistas de cada quadra." actions={newButton} />
+      <PageHeader title="Quadras" actions={newButton} />
 
       {courts === null ? (
         <div className="grid gap-4 lg:grid-cols-[280px_1fr]">

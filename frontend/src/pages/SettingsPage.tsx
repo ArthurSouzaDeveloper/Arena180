@@ -36,7 +36,7 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Configurações" description="Dados da arena e preferências deste dispositivo." />
+      <PageHeader title="Configurações" />
 
       <Card>
         <CardHeader
@@ -162,7 +162,7 @@ function ArenaRules({ editable }: { editable: boolean }) {
 
   return (
     <Card>
-      <CardHeader title="Contato e faltas" description="Telefone exibido aos clientes e regras para faltas sem aviso prévio." />
+      <CardHeader title="Contato e faltas" />
       {!settings ? (
         <Skeleton className="h-32 w-full" />
       ) : (
@@ -295,7 +295,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
 
   return (
     <Card>
-      <CardHeader title="Página pública" description="Apresentação da arena na página pública de agendamento." />
+      <CardHeader title="Página pública" />
       {!settings ? (
         <Skeleton className="h-64 w-full" />
       ) : (

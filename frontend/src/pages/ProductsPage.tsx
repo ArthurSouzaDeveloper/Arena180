@@ -225,7 +225,7 @@ export function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Produtos e estoque" description="Itens do bar vendidos nas comandas e nas rachas." />
+      <PageHeader title="Produtos e estoque" />
 
       <Card>
         <CardHeader title="Novo produto" />

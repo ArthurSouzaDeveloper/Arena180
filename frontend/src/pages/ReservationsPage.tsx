@@ -117,7 +117,7 @@ export function ReservationsPage() {
 
   return (
     <div>
-      <PageHeader title="Reservas" description="Reservas avulsas e jogos de mensalistas de todas as quadras." />
+      <PageHeader title="Reservas" />
 
       <Card className="mb-4 p-4">
         <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-surface-sunken p-1 sm:inline-flex" role="tablist" aria-label="Período">

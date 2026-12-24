@@ -57,7 +57,6 @@ export function ClassesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Aulas e turmas"
-        description="Turmas com dia e horário fixos na quadra, alunos, presença e mensalidade."
         actions={
           can("events.manage") && (
             <div className="flex gap-2">

@@ -97,7 +97,6 @@ export function MensalistasPage() {
     <div className="space-y-6">
       <PageHeader
         title="Mensalistas"
-        description="Horários fixos toda semana e a mensalidade de cada um."
         actions={
           can("bookings.manage") && (
             <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>

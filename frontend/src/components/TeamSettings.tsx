@@ -152,7 +152,7 @@ export function TeamSettings() {
     <Card>
       <CardHeader
         title="Equipe"
-        description="Cada colaborador possui acesso individual. O perfil define as permissões de cada um."
+        description="O perfil de cada colaborador define suas permissões no sistema."
         actions={
           <Button size="sm" variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setAdding(true)}>
             Adicionar
@@ -225,7 +225,7 @@ export function ActivityLog() {
 
   return (
     <Card>
-      <CardHeader title="Atividade recente" description="Cancelamentos, alterações em quadras e na equipe e solicitações de LGPD, com responsável e data." />
+      <CardHeader title="Atividade recente" />
       {events === null ? (
         <SkeletonRows rows={3} />
       ) : events.length === 0 ? (
