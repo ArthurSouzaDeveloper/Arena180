@@ -104,7 +104,7 @@ export function MyBookingsPage() {
             <EmptyState
               icon={<CalendarX className="h-5 w-5" />}
               title={tab === "proximas" ? "Nenhuma reserva marcada" : "Nenhuma reserva anterior"}
-              description="Confira se o celular é o mesmo que você usou ao reservar."
+              description="Verifique se o telefone informado é o mesmo utilizado na reserva."
             />
           ) : (
             <ul className="space-y-2.5">
@@ -125,7 +125,7 @@ export function MyBookingsPage() {
                             Cancelar reserva
                           </Button>
                         ) : (
-                          <p className="text-xs text-ink-muted">Cancelamento pelo site encerrado. Fale com a arena.</p>
+                          <p className="text-xs text-ink-muted">Prazo de cancelamento on-line encerrado. Entre em contato com a arena.</p>
                         )
                       ) : undefined
                     }

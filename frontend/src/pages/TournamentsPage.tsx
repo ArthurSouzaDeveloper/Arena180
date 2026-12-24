@@ -44,7 +44,6 @@ export function TournamentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Torneios"
-        description="Inscrição dos times, chaveamento ou tabela, e placar de cada jogo."
         actions={
           can("events.manage") && (
             <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
@@ -62,7 +61,7 @@ export function TournamentsPage() {
           <EmptyState
             icon={<Trophy className="h-6 w-6" />}
             title="Nenhum torneio ainda"
-            description="Crie um torneio, inscreva os times e o sistema monta os jogos: mata-mata ou pontos corridos."
+            description="Crie um torneio e inscreva os times. O sistema gera os jogos em formato mata-mata ou pontos corridos."
             action={
               can("events.manage") && (
                 <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
@@ -132,7 +131,7 @@ function NewTournamentModal({ onClose, onCreated }: { onClose: () => void; onCre
             <option value="PONTOS_CORRIDOS">Pontos corridos</option>
           </Select>
           <Input label="Começa em" type="date" value={form.startDate} onChange={set("startDate")} required />
-          <Input label="Inscrição por time (R$)" type="number" min={0} step="0.01" value={form.entryFee} onChange={set("entryFee")} hint="Em branco: inscrição grátis." />
+          <Input label="Inscrição por time (R$)" type="number" min={0} step="0.01" value={form.entryFee} onChange={set("entryFee")} hint="Deixe em branco para inscrição gratuita." />
         </div>
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
@@ -183,7 +182,7 @@ function TournamentModal({ id, onClose, onChanged }: { id: string; onClose: () =
     if (!data) return;
     const ok = await confirm({
       title: "Fechar inscrições e montar os jogos?",
-      description: `${data.teams.length} times. Depois disso não dá para incluir nem tirar times.`,
+      description: `${data.teams.length} times. Após esta etapa, não será possível incluir ou remover times.`,
       confirmLabel: "Montar os jogos",
     });
     if (ok) await run(() => api.post(`/torneios/${id}/iniciar`), "Jogos montados");

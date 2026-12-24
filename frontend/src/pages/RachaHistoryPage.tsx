@@ -29,7 +29,7 @@ export function RachaHistoryPage() {
 
   return (
     <div>
-      <PageHeader title="Histórico de rachas" description="Contas fechadas, com quadra, consumo e valor por jogador." actions={newButton} />
+      <PageHeader title="Histórico de rachas" actions={newButton} />
       {rachas === null ? (
         <Card>
           <SkeletonRows />
@@ -38,7 +38,7 @@ export function RachaHistoryPage() {
         <EmptyState
           icon={<History className="h-5 w-5" />}
           title="Nenhuma racha fechada ainda"
-          description="Na hora de dividir a conta do grupo, use a calculadora de racha. Ela soma quadra e consumo e mostra quanto cada um paga."
+          description="Utilize a calculadora de racha para dividir a conta do grupo. Ela soma quadra e consumo e calcula o valor por jogador."
           action={newButton}
         />
       ) : (

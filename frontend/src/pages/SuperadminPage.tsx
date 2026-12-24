@@ -70,7 +70,7 @@ export function SuperadminPage() {
     if (arena.active) {
       const ok = await confirm({
         title: `Desativar ${arena.name}?`,
-        description: "A equipe da arena deixa de conseguir entrar e a página de agendamento sai do ar. Nenhum dado é apagado.",
+        description: "A equipe da arena perderá o acesso e a página de agendamento será desativada. Nenhum dado será excluído.",
         confirmLabel: "Desativar",
         danger: true,
       });
@@ -97,10 +97,10 @@ export function SuperadminPage() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-8">
-        <PageHeader title="Arenas" description="Clientes do Arena180, com o responsável de cada uma." />
+        <PageHeader title="Arenas" />
 
         <Card>
-          <CardHeader title="Nova arena" description="Cria a arena e o acesso do responsável." />
+          <CardHeader title="Nova arena" />
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && <Alert tone="error">{error}</Alert>}
             <div className="grid gap-4 sm:grid-cols-2">
@@ -256,7 +256,7 @@ function BillingModal({ arena, onClose, onChanged }: { arena: Arena; onClose: ()
       <div className="space-y-5 text-sm">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-40">
-            <Input label="Mensalidade (R$)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} hint="0 = sem cobrança" />
+            <Input label="Mensalidade (R$)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} hint="Informe 0 para isentar." />
           </div>
           <Button loading={busy === "fee"} onClick={saveFee} className="mb-6">
             Salvar valor

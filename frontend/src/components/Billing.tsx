@@ -47,11 +47,11 @@ export function BillingBanner() {
   if (info.status === "EM_DIA" && left <= 3) text = `A mensalidade do Arena180 vence em ${formatDate(info.dueDate, { day: "2-digit", month: "2-digit" })}.`;
   if (info.status === "VENCIDA") {
     tone = "bg-warn-soft text-warn";
-    text = `A mensalidade venceu em ${formatDate(info.dueDate, { day: "2-digit", month: "2-digit" })}. A partir de ${formatDate(info.blockOn!, { day: "2-digit", month: "2-digit" })}, só dá para consultar os dados.`;
+    text = `A mensalidade venceu em ${formatDate(info.dueDate, { day: "2-digit", month: "2-digit" })}. A partir de ${formatDate(info.blockOn!, { day: "2-digit", month: "2-digit" })}, o sistema ficará disponível apenas para consulta.`;
   }
   if (info.status === "BLOQUEADA") {
     tone = "bg-bad-soft text-bad";
-    text = "Mensalidade em atraso: o sistema está só para consulta e as reservas online estão pausadas.";
+    text = "Mensalidade em atraso: o sistema está disponível apenas para consulta e as reservas on-line estão suspensas.";
   }
   if (!text) return null;
   const Icon = info.status === "TESTE" || info.status === "EM_DIA" ? Clock : AlertTriangle;
@@ -80,7 +80,7 @@ export function SubscriptionCard() {
   return (
     <Card>
       <div id="assinatura" className="scroll-mt-24" />
-      <CardHeader title="Assinatura do Arena180" description="A mensalidade que a arena paga pelo sistema." actions={badge && <Badge tone={badge.tone}>{badge.label}</Badge>} />
+      <CardHeader title="Assinatura do Arena180" actions={badge && <Badge tone={badge.tone}>{badge.label}</Badge>} />
       {!info ? (
         <Skeleton className="h-24 w-full" />
       ) : (
@@ -102,9 +102,9 @@ export function SubscriptionCard() {
           <div className="rounded-lg border border-line bg-surface-sunken p-4">
             <p className="font-semibold text-ink">Como pagar</p>
             <p className="mt-1 whitespace-pre-line text-ink-soft">
-              {info.paymentInstructions ?? "Fale com o suporte do Arena180 para receber os dados de pagamento."}
+              {info.paymentInstructions ?? "Entre em contato com o suporte do Arena180 para obter os dados de pagamento."}
             </p>
-            <p className="mt-2 text-xs text-ink-muted">Depois de pagar, o suporte registra o pagamento e o prazo se atualiza aqui. Não há cobrança automática.</p>
+            <p className="mt-2 text-xs text-ink-muted">Após o pagamento, o suporte efetua o registro e o vencimento é atualizado nesta tela. Não há cobrança automática.</p>
           </div>
           {info.payments.length > 0 && (
             <div>

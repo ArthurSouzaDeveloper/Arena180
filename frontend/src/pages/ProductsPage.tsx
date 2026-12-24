@@ -115,7 +115,7 @@ function StockModal({ product, onClose, onChanged }: { product: Product | null; 
             hint={type === "AJUSTE" ? "O sistema registra a diferença." : undefined}
           />
           {type === "ENTRADA" ? (
-            <Input label="Custo por unidade (R$)" type="number" min="0" step="0.01" inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} hint="Opcional. Ajuda a ver a margem." />
+            <Input label="Custo por unidade (R$)" type="number" min="0" step="0.01" inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} hint="Opcional. Permite acompanhar a margem." />
           ) : (
             <Input label="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={type === "PERDA" ? "Venceu, quebrou..." : "Contagem do mês"} />
           )}
@@ -206,7 +206,7 @@ export function ProductsPage() {
   async function handleDelete(product: Product) {
     const ok = await confirm({
       title: `Remover ${product.name}?`,
-      description: "Se o produto já foi vendido, ele é arquivado: comandas e rachas antigas continuam com o nome e o preço.",
+      description: "Produtos com vendas registradas são arquivados, preservando nome e preço nas comandas e rachas anteriores.",
       confirmLabel: "Remover",
       danger: true,
     });
@@ -225,7 +225,7 @@ export function ProductsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Produtos e estoque" description="Itens do bar vendidos nas comandas e nas rachas." />
+      <PageHeader title="Produtos e estoque" />
 
       <Card>
         <CardHeader title="Novo produto" />
@@ -292,7 +292,7 @@ export function ProductsPage() {
         <EmptyState
           icon={<Package className="h-5 w-5" />}
           title="Nenhum produto cadastrado"
-          description="Cadastre bebidas e lanches do bar para vender nas comandas e controlar o estoque."
+          description="Cadastre bebidas e alimentos para venda nas comandas e controle de estoque."
           action={
             <Button variant="primary" onClick={() => nameRef.current?.focus()} icon={<Plus className="h-4 w-4" />}>
               Cadastrar o primeiro

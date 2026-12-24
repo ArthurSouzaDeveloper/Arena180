@@ -59,7 +59,7 @@ export function NewRachaPage() {
 
   return (
     <div>
-      <PageHeader title="Nova racha" description="Some a quadra e o consumo do grupo e veja quanto cada jogador paga." />
+      <PageHeader title="Nova racha" />
 
       <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -72,7 +72,7 @@ export function NewRachaPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Consumo do grupo" description="Toque em + para cada item consumido." />
+            <CardHeader title="Consumo do grupo" />
             {products === null ? (
               <div className="space-y-2">
                 <Skeleton className="h-12" />
@@ -82,7 +82,7 @@ export function NewRachaPage() {
               <EmptyState
                 icon={<Package className="h-5 w-5" />}
                 title="Nenhum produto cadastrado"
-                description="Sem produtos, a racha divide só o valor da quadra."
+                description="Sem produtos cadastrados, a racha divide apenas o valor da quadra."
                 action={
                   <Link to="/produtos">
                     <Button size="sm">Cadastrar produtos</Button>

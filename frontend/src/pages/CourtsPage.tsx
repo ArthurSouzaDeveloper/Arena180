@@ -58,7 +58,7 @@ function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: Co
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Input label="Nome" required value={form.name} onChange={set("name")} placeholder="Society 1" />
-      <Select label="Modalidade" value={form.sport} onChange={set("sport")} hint="Aparece na agenda e na página de agendamento.">
+      <Select label="Modalidade" value={form.sport} onChange={set("sport")} hint="Exibida na agenda e na página de agendamento.">
         <option value="">Não informar</option>
         {SPORTS.map((s) => (
           <option key={s} value={s}>
@@ -69,7 +69,7 @@ function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: Co
       </Select>
       <Input label="Preço por horário (R$)" required type="number" min="0.01" step="0.01" inputMode="decimal" value={form.hourlyRate} onChange={set("hourlyRate")} hint="Valor cobrado por cada horário reservado." />
       <Input label="Duração do horário (min)" required type="number" min="5" max="480" value={form.slotMinutes} onChange={set("slotMinutes")} hint="Ex.: 60 = 1 hora, 90 = 1h30." />
-      <Input label="Tempo extra opcional (min)" type="number" min="0" value={form.extraBlockMinutes} onChange={set("extraBlockMinutes")} hint="O cliente pode somar ao horário. Vazio = não oferece." />
+      <Input label="Tempo extra opcional (min)" type="number" min="0" value={form.extraBlockMinutes} onChange={set("extraBlockMinutes")} hint="Tempo adicional opcional para o cliente. Deixe em branco para não oferecer." />
       <Input label="Preço do tempo extra (R$)" type="number" min="0" step="0.01" inputMode="decimal" value={form.extraBlockPrice} onChange={set("extraBlockPrice")} />
       <Input
         label="Valor por jogo do mensalista (R$)"
@@ -79,7 +79,7 @@ function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: Co
         inputMode="decimal"
         value={form.mensalistaHourlyRate}
         onChange={set("mensalistaHourlyRate")}
-        hint="Vazio = a quadra não aceita mensalistas."
+        hint="Deixe em branco caso a quadra não aceite mensalistas."
         className="sm:col-span-2"
       />
     </div>
@@ -106,7 +106,7 @@ function CreateCourtModal({ open, onClose, onCreated }: { open: boolean; onClose
     try {
       const payload = payloadFromForm(form);
       const res = await api.post("/courts", { ...payload, mensalistaHourlyRate: payload.mensalistaHourlyRate ?? undefined });
-      toast(`${form.name} cadastrada. Ela abre das 08h às 23h todos os dias, e você pode mudar em Horários.`);
+      toast(`${form.name} cadastrada. Funcionamento padrão das 08h às 23h, todos os dias, ajustável em Horários.`);
       onCreated(res.data);
     } catch (err) {
       setError(errorMessage(err, "Não foi possível cadastrar a quadra."));
@@ -120,7 +120,7 @@ function CreateCourtModal({ open, onClose, onCreated }: { open: boolean; onClose
       open={open}
       onClose={onClose}
       title="Nova quadra"
-      description="Você ajusta horários de funcionamento e bloqueios depois de cadastrar."
+      description="Horários de funcionamento e bloqueios podem ser configurados após o cadastro."
       footer={
         <>
           <Button onClick={onClose}>Cancelar</Button>
@@ -181,7 +181,7 @@ function ConfigTab({ court, onChanged, onDeleted }: { court: Court; onChanged: (
   async function remove() {
     const ok = await confirm({
       title: `Excluir ${court.name}?`,
-      description: "Se a quadra já teve reservas, ela é arquivada e todo o histórico continua salvo. Quadras com reservas futuras ou mensalistas ativos não podem ser excluídas.",
+      description: "Quadras com reservas anteriores são arquivadas, preservando todo o histórico. Quadras com reservas futuras ou mensalistas ativos não podem ser excluídas.",
       confirmLabel: "Excluir quadra",
       danger: true,
     });
@@ -304,7 +304,7 @@ function BlocksTab({ court, onChanged }: { court: Court; onChanged: () => void }
   }
 
   async function remove(blockId: string) {
-    const ok = await confirm({ title: "Remover bloqueio?", description: "O horário volta a aparecer para reserva.", confirmLabel: "Remover" });
+    const ok = await confirm({ title: "Remover bloqueio?", description: "O horário voltará a ficar disponível para reserva.", confirmLabel: "Remover" });
     if (!ok) return;
     await api.delete(`/courts/${court.id}/blocks/${blockId}`);
     toast("Bloqueio removido");
@@ -322,10 +322,10 @@ function BlocksTab({ court, onChanged }: { court: Court; onChanged: () => void }
           Bloquear
         </Button>
       </form>
-      <p className="text-xs text-ink-muted">Deixe "Das" e "Até" vazios para bloquear o dia inteiro. Horários com reserva não podem ser bloqueados.</p>
+      <p className="text-xs text-ink-muted">Deixe os campos "Das" e "Até" em branco para bloquear o dia inteiro. Horários com reserva não podem ser bloqueados.</p>
       {error && <Alert tone="error">{error}</Alert>}
       {court.blocks.length === 0 ? (
-        <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhum bloqueio daqui para frente.</p>
+        <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhum bloqueio programado.</p>
       ) : (
         <ul className="divide-y divide-line-soft rounded-lg border border-line">
           {court.blocks.map((block) => (
@@ -370,7 +370,7 @@ function BookingsTab({ court }: { court: Court }) {
   }
 
   if (bookings === null) return <SkeletonRows rows={3} />;
-  if (bookings.length === 0) return <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhuma reserva daqui para frente.</p>;
+  if (bookings.length === 0) return <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhuma reserva futura.</p>;
   return (
     <ul className="divide-y divide-line-soft rounded-lg border border-line">
       {bookings.map((b) => (
@@ -403,7 +403,7 @@ function SubscriptionsTab({ court }: { court: Court }) {
   async function cancel(sub: Subscription) {
     const ok = await confirm({
       title: `Cancelar o horário fixo de ${sub.customerName}?`,
-      description: "Os jogos futuros dele são cancelados e os horários voltam a ficar livres.",
+      description: "Os jogos futuros serão cancelados e os horários, liberados.",
       confirmLabel: "Cancelar horário fixo",
       danger: true,
     });
@@ -417,7 +417,7 @@ function SubscriptionsTab({ court }: { court: Court }) {
     return <Alert tone="info">Esta quadra não aceita mensalistas. Defina o valor por jogo em Configuração para liberar.</Alert>;
   }
   if (subs === null) return <SkeletonRows rows={2} />;
-  if (subs.length === 0) return <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhum mensalista ativo. O cliente pede o horário fixo pela página de agendamento.</p>;
+  if (subs.length === 0) return <p className="rounded-lg bg-surface-sunken px-4 py-3 text-sm text-ink-muted">Nenhum mensalista ativo. O cliente pode solicitar horário fixo pela página de agendamento.</p>;
   return (
     <ul className="divide-y divide-line-soft rounded-lg border border-line">
       {subs.map((s) => (
@@ -463,7 +463,7 @@ export function CourtsPage() {
 
   return (
     <div>
-      <PageHeader title="Quadras" description="Preços, horários de funcionamento, bloqueios e mensalistas de cada quadra." actions={newButton} />
+      <PageHeader title="Quadras" actions={newButton} />
 
       {courts === null ? (
         <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
@@ -474,7 +474,7 @@ export function CourtsPage() {
         <EmptyState
           icon={<SquareDashedBottom className="h-5 w-5" />}
           title="Cadastre sua primeira quadra"
-          description="Com a quadra cadastrada, ela já aparece na página de agendamento para seus clientes."
+          description="Após o cadastro, a quadra é disponibilizada na página de agendamento."
           action={newButton}
         />
       ) : (

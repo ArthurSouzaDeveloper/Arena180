@@ -38,11 +38,11 @@ interface FirstSteps {
 }
 
 const STEP_INFO: Record<FirstSteps["steps"][number]["key"], { label: string; hint: string; to: string; cta: string; icon: typeof Package }> = {
-  quadra: { label: "Cadastre suas quadras", hint: "Nome, preço por horário e horário de funcionamento.", to: "/quadras", cta: "Cadastrar quadra", icon: SquareDashedBottom },
-  marca: { label: "Coloque o logo e a cor da arena", hint: "É o que o cliente vê na página de reservas.", to: "/configuracoes", cta: "Personalizar", icon: Palette },
-  clientes: { label: "Traga seus clientes", hint: "Importe a lista de uma planilha ou cadastre no balcão.", to: "/clientes?importar=1", cta: "Importar planilha", icon: Users },
-  equipe: { label: "Convide sua equipe", hint: "Cada pessoa com o seu acesso: gerente ou recepção.", to: "/configuracoes", cta: "Convidar", icon: UserPlus },
-  reserva: { label: "Envie o link e receba a primeira reserva", hint: "Seus clientes reservam sozinhos, sem precisar de login.", to: "/configuracoes", cta: "Ver link", icon: Link2 },
+  quadra: { label: "Cadastre suas quadras", hint: "Defina nome, valor por horário e horário de funcionamento.", to: "/quadras", cta: "Cadastrar quadra", icon: SquareDashedBottom },
+  marca: { label: "Defina a identidade visual da arena", hint: "Logotipo e cor exibidos na página pública de reservas.", to: "/configuracoes", cta: "Personalizar", icon: Palette },
+  clientes: { label: "Importe seus clientes", hint: "Importação por planilha ou cadastro individual no balcão.", to: "/clientes?importar=1", cta: "Importar planilha", icon: Users },
+  equipe: { label: "Convide sua equipe", hint: "Acesso individual, com perfil de gerente ou recepção.", to: "/configuracoes", cta: "Convidar", icon: UserPlus },
+  reserva: { label: "Divulgue o link de agendamento", hint: "Os clientes realizam reservas on-line, sem necessidade de login.", to: "/configuracoes", cta: "Ver link", icon: Link2 },
 };
 
 const HIDE_KEY = "arena180:primeiros-passos-ocultos";
@@ -66,7 +66,7 @@ function SetupGuide() {
     <Card>
       <CardHeader
         title="Primeiros passos"
-        description={`${doneCount} de ${steps.length} prontos. Deixe a arena pronta para receber reservas.`}
+        description={`${doneCount} de ${steps.length} etapas concluídas. Conclua a configuração para começar a receber reservas.`}
         actions={
           <button
             onClick={() => {
@@ -155,7 +155,6 @@ export function DashboardPage() {
       <Card>
         <CardHeader
           title="Jogos de hoje"
-          description="Reservas confirmadas e mensalistas do dia, em ordem de horário."
           actions={
             <Link to="/agenda" className="text-sm font-semibold text-brand hover:text-brand-hover">
               Ver na agenda
@@ -168,7 +167,7 @@ export function DashboardPage() {
           <EmptyState
             icon={<CalendarCheck className="h-5 w-5" />}
             title="Nenhum jogo marcado para hoje"
-            description="As reservas feitas pelo link de agendamento aparecem aqui automaticamente."
+            description="As reservas realizadas pelo link de agendamento são exibidas aqui automaticamente."
             action={
               <Link to="/configuracoes">
                 <Button size="sm" icon={<Link2 className="h-4 w-4" />}>

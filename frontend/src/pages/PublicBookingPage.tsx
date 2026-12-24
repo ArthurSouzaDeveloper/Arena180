@@ -68,7 +68,7 @@ function CustomerFields({
         placeholder="(11) 99999-9999"
         value={phone}
         onChange={(e) => onPhone(e.target.value)}
-        hint="A arena usa para falar com você sobre a reserva."
+        hint="Utilizado pela arena para contato sobre a reserva."
       />
       <div className="rounded-xl border border-line bg-surface-raised p-4 text-sm">
         <p className="font-semibold text-ink">Política da arena</p>
@@ -243,7 +243,7 @@ export function PublicBookingPage() {
   if (notFound) {
     return (
       <PublicShell arenaName="Arena não encontrada">
-        <EmptyState title="Não encontramos esta arena" description="Confira o link com a arena. Ele pode ter mudado ou estar desativado." />
+        <EmptyState title="Não encontramos esta arena" description="Verifique o link com a arena. Ele pode ter sido alterado ou desativado." />
       </PublicShell>
     );
   }
@@ -260,7 +260,7 @@ export function PublicBookingPage() {
             {deposit ? <Hourglass className="h-8 w-8" /> : <Check className="h-8 w-8" />}
           </span>
           <h1 className="mt-4 text-2xl font-bold tracking-tight">{deposit ? "Horário reservado, falta o sinal" : "Reserva confirmada"}</h1>
-          <p className="mt-1 text-sm text-ink-muted">{deposit ? "Seu horário fica guardado enquanto você paga o sinal." : "Mostre esta tela na arena se precisar."}</p>
+          <p className="mt-1 text-sm text-ink-muted">{deposit ? "O horário permanece reservado até o pagamento do sinal." : "Apresente esta tela na arena, se necessário."}</p>
         </div>
         {deposit && (
           <div className="mt-6 rounded-xl border border-warn/40 bg-warn-soft p-4 text-sm text-ink">
@@ -330,11 +330,11 @@ export function PublicBookingPage() {
           <h1 className="mt-4 text-2xl font-bold tracking-tight">Horário fixo confirmado</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Toda {WEEKDAYS[confirmedSubscription.weekday].toLowerCase()}, das {confirmedSubscription.startTime} às {confirmedSubscription.endTime},
-            até você ou a arena cancelar.
+            até que haja cancelamento pelo cliente ou pela arena.
           </p>
         </div>
         <div className="mt-6 space-y-4">
-          <Alert tone="warn">O valor de cada mês é acertado direto com a arena.</Alert>
+          <Alert tone="warn">O valor mensal é acertado diretamente com a arena.</Alert>
           <Alert tone="info">
             Guarde este link se precisar encerrar:{" "}
             <Link to={cancelUrl} className="font-semibold underline">
@@ -388,9 +388,9 @@ export function PublicBookingPage() {
           <Skeleton className="h-40" />
         </div>
       ) : bookingPaused ? (
-        <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Reservas online pausadas" description="No momento, esta arena não está recebendo reservas pelo link. Fale direto com a arena." />
+        <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Reservas online pausadas" description="No momento, esta arena não está recebendo reservas pelo link. Entre em contato diretamente com a arena." />
       ) : courts.length === 0 ? (
-        <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Nenhuma quadra disponível agora" description="Fale com a arena para reservar." />
+        <EmptyState icon={<CalendarDays className="h-5 w-5" />} title="Nenhuma quadra disponível agora" description="Entre em contato com a arena para reservar." />
       ) : (
         <div className="space-y-6">
           {mensalistaCourts.length > 0 && (
@@ -579,7 +579,7 @@ export function PublicBookingPage() {
                     <span className="text-ink-muted">{formatMoney(quote.pricePerOccurrence)} por jogo</span>
                     <span className="num font-bold">{formatMoney(quote.totalPrice)} no ciclo</span>
                   </div>
-                  <p className="mt-1 text-xs text-ink-muted">O valor de cada mês é acertado direto com a arena.</p>
+                  <p className="mt-1 text-xs text-ink-muted">O valor mensal é acertado diretamente com a arena.</p>
                 </div>
               )}
             </>

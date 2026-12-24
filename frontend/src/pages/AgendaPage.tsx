@@ -191,7 +191,7 @@ export function AgendaPage() {
         <EmptyState
           icon={<SquareDashedBottom className="h-5 w-5" />}
           title="Nenhuma quadra cadastrada"
-          description="Cadastre as quadras para montar a agenda."
+          description="Cadastre as quadras para gerar a agenda."
           action={
             can("courts.manage") ? (
               <Link to="/quadras">
@@ -201,7 +201,7 @@ export function AgendaPage() {
           }
         />
       ) : !range ? (
-        <EmptyState icon={<Ban className="h-5 w-5" />} title="Todas as quadras estão fechadas nesse dia" description="Veja o horário de funcionamento em Quadras." />
+        <EmptyState icon={<Ban className="h-5 w-5" />} title="Todas as quadras estão fechadas nesse dia" description="Consulte o horário de funcionamento em Quadras." />
       ) : (
         <>
           {/* Desktop: courts side by side on a shared time axis */}

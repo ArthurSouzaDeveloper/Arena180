@@ -59,7 +59,7 @@ export function CancelBookingPage() {
             <Check className="h-7 w-7" />
           </span>
           <h1 className="mt-4 text-xl font-bold">Reserva cancelada</h1>
-          <p className="mt-1 text-sm text-ink-muted">O horário já está livre para outras pessoas.</p>
+          <p className="mt-1 text-sm text-ink-muted">O horário foi liberado.</p>
           <Link to={`/agendar/${slug}`} className="mt-6 inline-block">
             <Button variant="primary">Reservar outro horário</Button>
           </Link>
@@ -86,8 +86,8 @@ export function CancelBookingPage() {
             </Button>
           ) : (
             <Alert tone="warn">
-              O cancelamento pelo link vale até {booking.cancelMinHoursBefore} horas antes do jogo. Para cancelar agora, fale
-              direto com a arena.
+              O cancelamento pelo link é permitido até {booking.cancelMinHoursBefore} horas antes do jogo. Para cancelar agora, entre em
+              contato diretamente com a arena.
             </Alert>
           )}
         </div>

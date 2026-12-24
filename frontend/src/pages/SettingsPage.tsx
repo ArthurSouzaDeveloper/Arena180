@@ -36,12 +36,12 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Configurações" description="Dados da arena e preferências deste aparelho." />
+      <PageHeader title="Configurações" />
 
       <Card>
         <CardHeader
           title="Link de agendamento"
-          description="Envie para seus clientes ou coloque na bio do Instagram. Eles reservam sem precisar de login, e o pagamento é feito na arena."
+          description="Compartilhe com seus clientes ou divulgue nas redes sociais. As reservas são feitas sem necessidade de login, e o pagamento é realizado na arena."
         />
         <div className="flex flex-col gap-2 sm:flex-row">
           <input
@@ -84,7 +84,7 @@ export function SettingsPage() {
             <dd className="mt-0.5 font-medium text-ink">{user?.email}</dd>
           </div>
         </dl>
-        <p className="mt-4 text-xs text-ink-muted">Para mudar o nome ou o endereço da arena, fale com o suporte do Arena180.</p>
+        <p className="mt-4 text-xs text-ink-muted">Para alterar o nome ou o endereço da arena, entre em contato com o suporte do Arena180.</p>
       </Card>
 
       <PublicPageSettings editable={can("settings.manage")} />
@@ -95,7 +95,7 @@ export function SettingsPage() {
       {can("audit.view") && <ActivityLog />}
 
       <Card>
-        <CardHeader title="Aparência" description="Vale só para este aparelho." />
+        <CardHeader title="Aparência" description="Aplica-se somente a este dispositivo." />
         <div className="inline-flex rounded-lg bg-surface-sunken p-1" role="radiogroup" aria-label="Tema">
           {(
             [
@@ -162,7 +162,7 @@ function ArenaRules({ editable }: { editable: boolean }) {
 
   return (
     <Card>
-      <CardHeader title="Contato e faltas" description="Telefone que os clientes veem e o que acontece com quem falta sem avisar." />
+      <CardHeader title="Contato e faltas" />
       {!settings ? (
         <Skeleton className="h-32 w-full" />
       ) : (
@@ -175,7 +175,7 @@ function ArenaRules({ editable }: { editable: boolean }) {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               disabled={!editable}
-              hint="Aparece para o cliente quando ele precisa falar com a arena."
+              hint="Exibido ao cliente para contato com a arena."
             />
           </div>
           <div className="space-y-3 rounded-lg border border-line p-4">
@@ -186,8 +186,8 @@ function ArenaRules({ editable }: { editable: boolean }) {
               disabled={!editable}
             />
             <p className="text-sm text-ink-muted">
-              A falta é marcada na agenda, depois do horário do jogo. Quem chegar ao limite ainda consegue reservar pelo link, mas o horário só fica
-              confirmado depois que pagar o sinal na arena. Se não pagar em até 2 horas, o horário é liberado sozinho.
+              A falta é registrada na agenda após o horário do jogo. O cliente que atingir o limite ainda poderá reservar pelo link, mas o horário
+              será confirmado somente após o pagamento do sinal na arena. Caso não haja pagamento em até 2 horas, o horário será liberado automaticamente.
             </p>
             {enabled && (
               <div className="grid max-w-md gap-3 sm:grid-cols-2">
@@ -213,7 +213,7 @@ function ArenaRules({ editable }: { editable: boolean }) {
               Salvar
             </Button>
           ) : (
-            <p className="text-xs text-ink-muted">Só o dono ou o gerente podem mudar essas regras.</p>
+            <p className="text-xs text-ink-muted">Somente o proprietário ou o gerente podem alterar estas regras.</p>
           )}
         </form>
       )}
@@ -295,7 +295,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
 
   return (
     <Card>
-      <CardHeader title="Página pública" description="Como a sua arena aparece para quem reserva pelo link." />
+      <CardHeader title="Página pública" />
       {!settings ? (
         <Skeleton className="h-64 w-full" />
       ) : (
@@ -304,7 +304,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <ImageField
                 label="Logo"
-                hint="Quadrado, PNG ou JPG até 5 MB."
+                hint="Formato quadrado, PNG ou JPG, até 5 MB."
                 url={settings.logoUrl}
                 square
                 editable={editable}
@@ -314,7 +314,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
               />
               <ImageField
                 label="Foto de capa"
-                hint="Deitada, de preferência 1600 × 800."
+                hint="Formato horizontal, preferencialmente 1600 × 800."
                 url={settings.coverUrl}
                 editable={editable}
                 busy={uploading === "capa"}
@@ -341,7 +341,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
                 </label>
               </div>
               {form.brandColor && isLightColor(form.brandColor) && (
-                <p className="mt-2 text-xs text-ink-muted">Cor clara: o topo usa texto escuro, e os botões usam um tom mais escuro dela para ficarem legíveis.</p>
+                <p className="mt-2 text-xs text-ink-muted">Cor clara: o cabeçalho utiliza texto escuro, e os botões, um tom mais escuro, para garantir a legibilidade.</p>
               )}
             </fieldset>
 
@@ -372,7 +372,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
                 onChange={set("privacyEmail")}
                 disabled={!editable}
                 placeholder="Opcional"
-                hint="Aparece no aviso de privacidade, para o cliente pedir cópia ou exclusão dos dados (LGPD)."
+                hint="Exibido no aviso de privacidade para solicitações de cópia ou exclusão de dados (LGPD)."
               />
             </div>
             {editable ? (
@@ -380,7 +380,7 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
                 Salvar página pública
               </Button>
             ) : (
-              <p className="text-xs text-ink-muted">Só o dono ou o gerente podem mudar a página pública.</p>
+              <p className="text-xs text-ink-muted">Somente o proprietário ou o gerente podem alterar a página pública.</p>
             )}
           </form>
           <PublicPreview name={settings.name} color={form.brandColor || null} logoUrl={settings.logoUrl} coverUrl={settings.coverUrl} about={form.about} />

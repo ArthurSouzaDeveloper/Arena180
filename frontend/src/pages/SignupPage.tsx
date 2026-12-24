@@ -79,7 +79,7 @@ export function SignupPage() {
         {!info.open ? (
           <div className="w-full max-w-sm space-y-4">
             <h1 className="text-2xl font-bold tracking-tight text-ink">Cadastro fechado</h1>
-            <p className="text-sm text-ink-muted">No momento, novas arenas entram pelo suporte do Arena180.</p>
+            <p className="text-sm text-ink-muted">No momento, o cadastro de novas arenas é realizado pelo suporte do Arena180.</p>
             <Link to="/login">
               <Button className="w-full">Voltar para o login</Button>
             </Link>
@@ -100,8 +100,8 @@ export function SignupPage() {
               <Input label="Seu nome" required autoComplete="name" value={form.ownerName} onChange={set("ownerName")} />
               <Input label="Celular com DDD" required type="tel" autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="(11) 99999-9999" />
             </div>
-            <Input label="E-mail" required type="email" autoComplete="email" value={form.email} onChange={set("email")} hint="É com ele que você entra no sistema." />
-            <Input label="Senha" required type="password" autoComplete="new-password" minLength={10} value={form.password} onChange={set("password")} hint="Pelo menos 10 caracteres." />
+            <Input label="E-mail" required type="email" autoComplete="email" value={form.email} onChange={set("email")} hint="Utilizado para acessar o sistema." />
+            <Input label="Senha" required type="password" autoComplete="new-password" minLength={10} value={form.password} onChange={set("password")} hint="Mínimo de 10 caracteres." />
             <label className="flex cursor-pointer items-start gap-3 text-sm text-ink-soft">
               <input type="checkbox" required checked={terms} onChange={(e) => setTerms(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
               <span>

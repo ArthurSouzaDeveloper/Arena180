@@ -221,7 +221,7 @@ export function FinancePage() {
   }
 
   async function remove(entry: FinanceEntry) {
-    const ok = await confirm({ title: "Excluir este lançamento?", description: `${entry.description} · ${formatMoney(entry.amount)}. Fica registrado na atividade.`, confirmLabel: "Excluir", danger: true });
+    const ok = await confirm({ title: "Excluir este lançamento?", description: `${entry.description} · ${formatMoney(entry.amount)}. A exclusão será registrada na atividade.`, confirmLabel: "Excluir", danger: true });
     if (!ok) return;
     await api.delete(`/financeiro/lancamentos/${entry.id}`);
     toast("Lançamento excluído");
@@ -234,7 +234,6 @@ export function FinancePage() {
     <div className="space-y-6">
       <PageHeader
         title="Financeiro"
-        description="Entradas, despesas e o que os clientes ainda devem."
         actions={
           <>
             <Button onClick={() => setEntryModal("RECEITA")}>Nova receita</Button>
@@ -393,7 +392,7 @@ export function FinancePage() {
             ) : s.receivables.length === 0 ? (
               <EmptyState
                 icon={<HandCoins className="h-5 w-5" />}
-                title="Ninguém devendo"
+                title="Nenhum valor pendente"
                 description={`Todos os jogos já realizados desde ${formatDate(s.financeStartDate)} estão pagos. Registre o pagamento pela agenda ou pela lista de reservas.`}
               />
             ) : (
@@ -427,7 +426,7 @@ export function FinancePage() {
             <EmptyState
               icon={<ReceiptText className="h-5 w-5" />}
               title="Nenhuma despesa ou receita lançada no período"
-              description="Lance aluguel, luz, salários e outras contas para ver o saldo real da arena."
+              description="Registre aluguel, energia, salários e demais despesas para acompanhar o saldo real da arena."
               action={<Button onClick={() => setEntryModal("DESPESA")}>Lançar despesa</Button>}
             />
           ) : (
@@ -465,7 +464,7 @@ export function FinancePage() {
 
       {closings && closings.length > 0 && (
         <Card>
-          <CardHeader title="Fechamentos de caixa" description="Dinheiro esperado na gaveta e o que foi contado em cada turno." />
+          <CardHeader title="Fechamentos de caixa" />
           <ul className="divide-y divide-line-soft">
             {closings.slice(0, 10).map((c) => (
               <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">

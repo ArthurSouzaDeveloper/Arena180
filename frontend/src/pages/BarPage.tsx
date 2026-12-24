@@ -75,7 +75,7 @@ function CashBar({ cash, onChanged }: { cash: CashState | null | undefined; onCh
             </span>
           </span>
           <span>
-            <span className="block text-xs text-ink-muted">Dinheiro na gaveta</span>
+            <span className="block text-xs text-ink-muted">Dinheiro em caixa</span>
             <span className="num block text-[17px] font-bold text-ink">{formatMoney(cash.expectedCash)}</span>
           </span>
           <span>
@@ -116,9 +116,9 @@ function CashBar({ cash, onChanged }: { cash: CashState | null | undefined; onCh
         title={modal === "abrir" ? "Abrir caixa" : modal === "fechar" ? "Fechar caixa" : modal === "SANGRIA" ? "Retirar dinheiro" : "Reforçar o troco"}
         description={
           modal === "fechar" && cash
-            ? `Conte o dinheiro da gaveta. O sistema espera ${formatMoney(cash.expectedCash)}.`
+            ? `Confira o dinheiro em caixa. Valor esperado: ${formatMoney(cash.expectedCash)}.`
             : modal === "abrir"
-              ? "Quanto tem de troco na gaveta agora?"
+              ? "Informe o valor de troco disponível em caixa."
               : undefined
         }
       >
@@ -137,7 +137,7 @@ function CashBar({ cash, onChanged }: { cash: CashState | null | undefined; onCh
                 .filter((m) => m.method !== "DINHEIRO")
                 .map((m) => (
                   <div key={m.method} className="contents text-ink-muted">
-                    <dt>{METHOD_LABELS[m.method]} (fora da gaveta)</dt>
+                    <dt>{METHOD_LABELS[m.method]} (fora do caixa)</dt>
                     <dd className="num text-right">{formatMoney(m.total)}</dd>
                   </div>
                 ))}
@@ -247,7 +247,7 @@ function TabPanel({ tab, products, onChanged, onClosed }: { tab: Tab; products: 
   }
 
   async function cancel() {
-    const ok = await confirm({ title: `Cancelar a comanda ${tab.number}?`, description: "Os itens voltam para o estoque.", confirmLabel: "Cancelar comanda", danger: true });
+    const ok = await confirm({ title: `Cancelar a comanda ${tab.number}?`, description: "Os itens serão devolvidos ao estoque.", confirmLabel: "Cancelar comanda", danger: true });
     if (!ok) return;
     const res = await run(() => api.post(`/comandas/${tab.id}/cancelar`), "Não foi possível cancelar.");
     if (res) {
@@ -327,7 +327,7 @@ function TabPanel({ tab, products, onChanged, onClosed }: { tab: Tab; products: 
         </div>
         <div className="flex-1 px-4 py-2">
           {grouped.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-muted">Toque nos produtos para lançar.</p>
+            <p className="py-6 text-center text-sm text-ink-muted">Selecione os produtos para lançá-los.</p>
           ) : (
             <ul className="divide-y divide-line-soft">
               {grouped.map((g) => (
@@ -395,7 +395,7 @@ function TabPanel({ tab, products, onChanged, onClosed }: { tab: Tab; products: 
         </div>
       </Card>
 
-      <Modal open={custom} onClose={() => setCustom(false)} size="sm" title="Item avulso" description="Algo que não está no cadastro, como aluguel de bola ou colete.">
+      <Modal open={custom} onClose={() => setCustom(false)} size="sm" title="Item avulso" description="Item não cadastrado, como aluguel de bola ou colete.">
         <form onSubmit={addCustom} className="space-y-4">
           <Input label="Descrição" value={customItem.name} onChange={(e) => setCustomItem({ ...customItem, name: e.target.value })} required />
           <Input label="Preço (R$)" type="number" min="0.01" step="0.01" inputMode="decimal" value={customItem.unitPrice} onChange={(e) => setCustomItem({ ...customItem, unitPrice: e.target.value })} required />
@@ -453,7 +453,6 @@ export function BarPage() {
     <div className="space-y-5">
       <PageHeader
         title="Bar e caixa"
-        description="Comandas abertas, vendas do bar e o dinheiro do turno."
         actions={
           <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setNewOpen(true)}>
             Nova comanda
@@ -471,7 +470,7 @@ export function BarPage() {
         <EmptyState
           icon={<ReceiptText className="h-5 w-5" />}
           title="Nenhuma comanda aberta"
-          description="Abra uma comanda por mesa, time ou pessoa. Os produtos lançados saem do estoque na hora."
+          description="Abra uma comanda por mesa, time ou cliente. Os produtos lançados são baixados do estoque imediatamente."
           action={<Button onClick={() => setNewOpen(true)}>Abrir comanda</Button>}
         />
       ) : (
@@ -511,7 +510,7 @@ export function BarPage() {
               }}
             />
           ) : (
-            <p className="text-sm text-ink-muted">Escolha uma comanda acima para lançar produtos ou receber.</p>
+            <p className="text-sm text-ink-muted">Selecione uma comanda para lançar produtos ou registrar o pagamento.</p>
           )}
         </>
       )}
