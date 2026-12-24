@@ -90,7 +90,7 @@ export function CommunicationPage() {
     <div className="space-y-6">
       <PageHeader
         title="Comunicação"
-        description="Mensagens prontas para o WhatsApp. O botão abre a conversa com o texto preenchido; você confere e envia pelo seu celular ou computador."
+        description="Modelos de mensagem para WhatsApp. O botão abre a conversa com o texto preenchido para conferência e envio."
       />
 
       {!data ? (
@@ -105,7 +105,7 @@ export function CommunicationPage() {
             `Quem joga amanhã, ${formatDate(data.tomorrow, { weekday: "long", day: "2-digit", month: "2-digit" })}. Lembrar evita falta.`,
             data.reminders.length,
             data.reminders.length === 0 ? (
-              <EmptyState title="Nenhum jogo amanhã" description="Quando houver reservas para amanhã, elas aparecem aqui." />
+              <EmptyState title="Nenhum jogo amanhã" description="As reservas do dia seguinte serão exibidas aqui." />
             ) : (
               <ul className="divide-y divide-line-soft">
                 {data.reminders.map((r) => (
@@ -174,7 +174,7 @@ export function CommunicationPage() {
             "Clientes que jogaram entre 30 e 120 dias atrás e não voltaram. Mensalistas ativos não entram.",
             data.inactive.length,
             data.inactive.length === 0 ? (
-              <EmptyState title="Ninguém sumido" description="Quem parar de jogar por mais de 30 dias aparece aqui." />
+              <EmptyState title="Nenhum cliente inativo" description="Clientes sem jogos há mais de 30 dias serão exibidos aqui." />
             ) : (
               <ul className="divide-y divide-line-soft">
                 {data.inactive.map((c) => (
@@ -235,7 +235,7 @@ function TemplateModal({ templateKey, value, fallback, onClose, onSaved }: { tem
   }
 
   return (
-    <Modal open onClose={onClose} size="md" title={TEMPLATE_INFO[templateKey].title} description="Vale para toda a equipe.">
+    <Modal open onClose={onClose} size="md" title={TEMPLATE_INFO[templateKey].title} description="Aplica-se a toda a equipe.">
       <div className="space-y-3">
         <textarea
           value={text}

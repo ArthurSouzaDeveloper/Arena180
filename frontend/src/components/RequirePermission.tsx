@@ -12,7 +12,7 @@ export function RequirePermission({ permission, children }: { permission: Permis
     <EmptyState
       icon={<Lock className="h-5 w-5" />}
       title="Seu perfil não tem acesso a esta tela"
-      description="Peça ao dono da arena para ajustar o seu perfil em Configurações, Equipe."
+      description="Solicite ao responsável pela arena a alteração do seu perfil em Configurações, na seção Equipe."
     />
   );
 }

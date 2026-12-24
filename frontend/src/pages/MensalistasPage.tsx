@@ -77,7 +77,7 @@ export function MensalistasPage() {
     setMenu(null);
     const ok = await confirm({
       title: `Encerrar o horário fixo de ${r.customerName}?`,
-      description: `${r.courtName} · ${WEEKDAYS[r.weekday]} às ${r.startTime}. Os jogos de hoje em diante são cancelados e o horário volta a ficar livre. Os jogos que já aconteceram continuam no histórico.`,
+      description: `${r.courtName} · ${WEEKDAYS[r.weekday]} às ${r.startTime}. Os jogos a partir de hoje serão cancelados e o horário, liberado. Os jogos já realizados permanecem no histórico.`,
       confirmLabel: "Encerrar horário fixo",
       danger: true,
     });
@@ -136,7 +136,7 @@ export function MensalistasPage() {
           <EmptyState
             icon={<CalendarRange className="h-6 w-6" />}
             title="Nenhum mensalista ainda"
-            description="Mensalista é quem joga toda semana no mesmo dia e horário. Cadastre aqui ou deixe o cliente assinar pelo link de agendamento, e os jogos aparecem sozinhos na agenda."
+            description="Mensalistas possuem horário fixo semanal. O cadastro pode ser feito aqui ou pelo próprio cliente no link de agendamento, e os jogos são lançados automaticamente na agenda."
             action={
               can("bookings.manage") && (
                 <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
@@ -276,7 +276,7 @@ function NewMensalistaModal({ courts, onClose, onCreated }: { courts: Court[]; o
   }
 
   return (
-    <Modal open onClose={onClose} size="md" title="Novo mensalista" description="Os jogos dos próximos 30 dias entram na agenda agora, e os seguintes são criados sozinhos.">
+    <Modal open onClose={onClose} size="md" title="Novo mensalista" description="Os jogos dos próximos 30 dias são lançados imediatamente na agenda, e os seguintes são gerados automaticamente.">
       <form onSubmit={submit} className="space-y-4">
         <CustomerPicker value={who} onChange={setWho} phoneRequired />
         <div className="grid gap-3 sm:grid-cols-2">
@@ -315,7 +315,7 @@ function NewMensalistaModal({ courts, onClose, onCreated }: { courts: Court[]; o
               placeholder={defaultPrice ? String(defaultPrice) : ""}
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              hint={`Em branco usa o preço de mensalista da quadra (${formatMoney(defaultPrice)}).`}
+              hint={`Se em branco, será aplicado o valor de mensalista da quadra (${formatMoney(defaultPrice)}).`}
             />
           )}
         </div>
@@ -369,7 +369,7 @@ function ReceiveMonthModal({ row, month, onClose, onDone }: { row: MensalistaRow
             </div>
           ))}
         </div>
-        {row.noShows > 0 && <p className="text-sm text-ink-muted">Os jogos em que ele faltou também entram na mensalidade.</p>}
+        {row.noShows > 0 && <p className="text-sm text-ink-muted">Os jogos com falta também são incluídos na mensalidade.</p>}
         <div>
           <p className="mb-1.5 text-[13px] font-medium text-ink-soft">Forma de pagamento</p>
           <div className="flex flex-wrap gap-1.5">
@@ -422,10 +422,10 @@ function PriceModal({ row, onClose, onDone }: { row: MensalistaRow; onClose: () 
   }
 
   return (
-    <Modal open onClose={onClose} size="sm" title="Mudar valor por jogo" description={`${row.customerName} · ${row.courtName}`}>
+    <Modal open onClose={onClose} size="sm" title="Alterar valor por jogo" description={`${row.customerName} · ${row.courtName}`}>
       <form onSubmit={submit} className="space-y-4">
         <Input label="Novo valor (R$)" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required autoFocus />
-        <p className="text-sm text-ink-muted">Vale para os jogos de hoje em diante. Jogos que já tiveram algum pagamento ficam com o valor antigo.</p>
+        <p className="text-sm text-ink-muted">Aplica-se aos jogos a partir de hoje. Jogos com pagamento registrado mantêm o valor anterior.</p>
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>

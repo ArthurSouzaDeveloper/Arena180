@@ -81,7 +81,7 @@ function CustomerForm({
           placeholder="Ex.: prefere a quadra 2, joga às quintas."
           className="w-full rounded-lg border border-line-strong bg-surface-raised px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-ring/40"
         />
-        <p className="mt-1 text-xs text-ink-muted">Anote só o que ajuda no atendimento. Não registre dados sensíveis.</p>
+        <p className="mt-1 text-xs text-ink-muted">Registre apenas informações relevantes para o atendimento. Não inclua dados sensíveis.</p>
       </div>
       {error && <p className="text-sm text-bad">{error}</p>}
       <div className="flex justify-end gap-2">
@@ -128,7 +128,7 @@ function CustomerDrawer({ id, onClose, onChanged }: { id: string; onClose: () =>
     const ok = await confirm({
       title: "Anonimizar este cliente?",
       description:
-        "Nome, telefone, e-mail e observações serão apagados do cadastro e das reservas. Os valores e datas continuam no histórico da arena. Não dá para desfazer.",
+        "Nome, telefone, e-mail e observações serão apagados do cadastro e das reservas. Os valores e datas permanecem no histórico da arena. Esta ação não pode ser desfeita.",
       confirmLabel: "Anonimizar",
       danger: true,
     });
@@ -318,7 +318,7 @@ export function CustomersPage() {
     <div>
       <PageHeader
         title="Clientes"
-        description="Quem já reservou pelo link entra aqui sozinho, pelo telefone."
+        description="Clientes que reservam pelo link são cadastrados automaticamente pelo telefone."
         actions={
           <>
             <Button icon={<FileSpreadsheet className="h-4 w-4" />} onClick={() => setImporting(true)}>

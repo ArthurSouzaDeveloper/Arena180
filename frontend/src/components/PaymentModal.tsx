@@ -83,7 +83,7 @@ export function PaymentModal({
   async function voidPayment(id: string, value: string) {
     const ok = await confirm({
       title: "Estornar este pagamento?",
-      description: `${formatMoney(value)} volta a constar como a receber. O estorno fica registrado no histórico.`,
+      description: `${formatMoney(value)} voltará a constar como valor a receber. O estorno será registrado no histórico.`,
       confirmLabel: "Estornar",
       danger: true,
     });
@@ -177,7 +177,7 @@ export function PaymentModal({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
-                hint="Pode receber uma parte agora e o resto depois."
+                hint="É possível registrar um pagamento parcial e o restante posteriormente."
               />
               <Input label="Observação" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="Opcional" />
               {error && <p className="text-sm text-bad">{error}</p>}

@@ -178,7 +178,7 @@ export function QuickBookingModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Nova reserva" description="Para quem reserva no balcão ou por telefone. O pagamento é feito na arena.">
+    <Modal open={open} onClose={onClose} title="Nova reserva" description="Reserva registrada no balcão ou por telefone. O pagamento é realizado na arena.">
       <form onSubmit={submit} className="space-y-4">
         <CustomerPicker value={who} onChange={setWho} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -208,7 +208,7 @@ export function QuickBookingModal({
               inputMode="decimal"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              hint="Já vem com o preço da quadra. Mude se combinou outro valor."
+              hint="Preenchido com o valor da quadra. Altere em caso de valor negociado."
             />
           ) : (
             <div>
@@ -283,7 +283,7 @@ export function BookingDetailModal({
     if (!booking) return;
     const ok = await confirm({
       title: "Cancelar esta reserva?",
-      description: `${booking.customerName} · ${court?.name ?? ""} · ${formatDate(booking.date)} às ${booking.startTime}. O horário volta a ficar livre.`,
+      description: `${booking.customerName} · ${court?.name ?? ""} · ${formatDate(booking.date)} às ${booking.startTime}. O horário será liberado.`,
       confirmLabel: "Cancelar reserva",
       danger: true,
     });
@@ -330,7 +330,7 @@ export function BookingDetailModal({
             <Input label="Data" type="date" min={todayIso()} value={target.date} onChange={(e) => setTarget({ ...target, date: e.target.value })} required />
             <Input label="Início" type="time" step={300} value={target.startTime} onChange={(e) => setTarget({ ...target, startTime: e.target.value })} required />
           </div>
-          <p className="text-xs text-ink-muted">A duração e o valor continuam os mesmos.</p>
+          <p className="text-xs text-ink-muted">A duração e o valor serão mantidos.</p>
           {error && <p className="text-sm text-bad">{error}</p>}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setMoving(false)}>
@@ -354,9 +354,9 @@ export function BookingDetailModal({
           </div>
           {awaitingDeposit && (
             <div className="rounded-lg border border-warn/30 bg-warn-soft px-3 py-2.5 text-sm text-ink">
-              Esse cliente faltou outras vezes. A reserva só fica confirmada quando ele pagar o sinal de{" "}
+              Este cliente possui faltas anteriores. A reserva será confirmada somente após o pagamento do sinal de{" "}
               <strong className="num">{formatMoney(booking.depositAmount)}</strong> até{" "}
-              <strong className="num">{formatDateTime(booking.holdExpiresAt!)}</strong>. Se não pagar, o horário é liberado sozinho.
+              <strong className="num">{formatDateTime(booking.holdExpiresAt!)}</strong>. Caso não haja pagamento, o horário será liberado automaticamente.
             </div>
           )}
           {booking.classGroupId && (

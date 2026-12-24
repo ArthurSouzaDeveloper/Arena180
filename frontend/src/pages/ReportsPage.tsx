@@ -166,7 +166,7 @@ export function ReportsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Relatórios"
-        description="Como as quadras estão sendo usadas e de onde vem o dinheiro. Valores vendidos no período; o que já entrou no caixa fica no Financeiro."
+        description="Utilização das quadras e origem da receita. Valores vendidos no período; os valores recebidos constam no Financeiro."
         actions={
           <Button icon={<Download className="h-4 w-4" />} onClick={download} disabled={!data}>
             Baixar planilha
@@ -222,7 +222,7 @@ export function ReportsPage() {
           </div>
 
           <Card>
-            <CardHeader title="Horários mais cheios" description="Porcentagem das quadras ocupadas em cada dia da semana e hora." />
+            <CardHeader title="Horários mais cheios" description="Percentual de ocupação das quadras por dia da semana e horário." />
             <Heatmap cells={data.heatmap} />
           </Card>
 

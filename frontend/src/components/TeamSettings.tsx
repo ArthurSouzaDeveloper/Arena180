@@ -39,7 +39,7 @@ function NewUserModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Adicionar pessoa à equipe" description="Ela entra no painel com o próprio e-mail e senha.">
+    <Modal open={open} onClose={onClose} title="Adicionar pessoa à equipe" description="O acesso ao painel é feito com e-mail e senha próprios.">
       <form onSubmit={submit} className="space-y-4">
         <Input label="Nome" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required minLength={2} />
         <Input label="E-mail de acesso" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
@@ -58,7 +58,7 @@ function NewUserModal({ open, onClose, onCreated }: { open: boolean; onClose: ()
           required
           minLength={8}
           autoComplete="new-password"
-          hint="Pelo menos 8 caracteres. Passe para a pessoa pessoalmente."
+          hint="Mínimo de 8 caracteres. Informe a senha diretamente ao colaborador."
         />
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
@@ -98,7 +98,7 @@ function PasswordModal({ user, onClose }: { user: StaffUser | null; onClose: () 
   return (
     <Modal open={Boolean(user)} onClose={onClose} size="sm" title={`Nova senha para ${user?.name ?? ""}`}>
       <form onSubmit={submit} className="space-y-4">
-        <Input label="Nova senha" type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" hint="Pelo menos 8 caracteres." />
+        <Input label="Nova senha" type="text" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" hint="Mínimo de 8 caracteres." />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
@@ -139,7 +139,7 @@ export function TeamSettings() {
     if (u.active) {
       const ok = await confirm({
         title: `Desativar o acesso de ${u.name}?`,
-        description: "A pessoa sai do painel na hora. O histórico do que ela fez continua registrado.",
+        description: "O acesso ao painel é encerrado imediatamente. O histórico de ações permanece registrado.",
         confirmLabel: "Desativar",
         danger: true,
       });
@@ -152,7 +152,7 @@ export function TeamSettings() {
     <Card>
       <CardHeader
         title="Equipe"
-        description="Cada pessoa entra com o próprio login. O perfil define o que ela vê e pode fazer."
+        description="Cada colaborador possui acesso individual. O perfil define as permissões de cada um."
         actions={
           <Button size="sm" variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setAdding(true)}>
             Adicionar
@@ -225,11 +225,11 @@ export function ActivityLog() {
 
   return (
     <Card>
-      <CardHeader title="Atividade recente" description="Cancelamentos, mudanças em quadras, na equipe e pedidos de LGPD, com quem fez e quando." />
+      <CardHeader title="Atividade recente" description="Cancelamentos, alterações em quadras e na equipe e solicitações de LGPD, com responsável e data." />
       {events === null ? (
         <SkeletonRows rows={3} />
       ) : events.length === 0 ? (
-        <EmptyState icon={<History className="h-5 w-5" />} title="Nada registrado ainda" description="As ações importantes da equipe aparecem aqui." />
+        <EmptyState icon={<History className="h-5 w-5" />} title="Nenhuma atividade registrada" description="As ações relevantes da equipe serão exibidas aqui." />
       ) : (
         <>
           <ul className="divide-y divide-line-soft">

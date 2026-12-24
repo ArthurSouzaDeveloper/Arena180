@@ -81,7 +81,7 @@ export function ClassesPage() {
           <EmptyState
             icon={<Users className="h-6 w-6" />}
             title="Nenhuma turma ainda"
-            description="Crie uma turma com os dias e o horário da aula. A quadra fica reservada na agenda e você controla alunos, presença e mensalidade aqui."
+            description="Crie uma turma com os dias e o horário das aulas. A quadra é reservada na agenda, e alunos, presença e mensalidades são gerenciados nesta tela."
             action={
               can("events.manage") && (
                 <Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
@@ -171,7 +171,7 @@ function TeachersModal({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <Modal open onClose={onClose} size="md" title="Professores" description="Quem dá aula na arena. Não precisam de acesso ao sistema.">
+    <Modal open onClose={onClose} size="md" title="Professores" description="Profissionais que ministram aulas na arena. Não é necessário acesso ao sistema.">
       <form onSubmit={add} className="mb-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <Input label="Nome" value={name} onChange={(e) => setName(e.target.value)} required />
         <Input label="Celular" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -251,7 +251,7 @@ function NewClassModal({ onClose, onCreated }: { onClose: () => void; onCreated:
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   return (
-    <Modal open onClose={onClose} size="md" title="Nova turma" description="A quadra fica reservada nos dias e horário da aula. Se algum horário dos próximos 30 dias estiver ocupado, a turma não é criada.">
+    <Modal open onClose={onClose} size="md" title="Nova turma" description="A quadra é reservada nos dias e horário das aulas. Caso algum horário dos próximos 30 dias esteja ocupado, a turma não será criada.">
       <form onSubmit={submit} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <Input label="Nome da turma" placeholder="Beach tennis iniciante" value={form.name} onChange={set("name")} required />
@@ -294,7 +294,7 @@ function NewClassModal({ onClose, onCreated }: { onClose: () => void; onCreated:
         <div className="grid gap-3 sm:grid-cols-3">
           <Input label="Vagas" type="number" min={1} value={form.capacity} onChange={set("capacity")} required />
           <Input label="Mensalidade (R$)" type="number" min={0} step="0.01" value={form.monthlyPrice} onChange={set("monthlyPrice")} required />
-          <Input label="Aula avulsa no pacote (R$)" type="number" min={0} step="0.01" value={form.classPrice} onChange={set("classPrice")} hint="Em branco: sem pacote." />
+          <Input label="Aula avulsa no pacote (R$)" type="number" min={0} step="0.01" value={form.classPrice} onChange={set("classPrice")} hint="Deixe em branco caso não haja pacote." />
         </div>
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
@@ -324,7 +324,7 @@ function ClassModal({ id, initialSession, onClose, onChanged }: { id: string; in
   useEffect(load, [id]);
 
   async function remove(s: ClassStudent) {
-    const ok = await confirm({ title: `Tirar ${s.customer.name} da turma?`, description: "O histórico de presença e pagamentos continua guardado.", confirmLabel: "Tirar da turma", danger: true });
+    const ok = await confirm({ title: `Remover ${s.customer.name} da turma?`, description: "O histórico de presença e pagamentos será preservado.", confirmLabel: "Remover da turma", danger: true });
     if (!ok) return;
     try {
       await api.delete(`/turmas/alunos/${s.id}`);
@@ -339,7 +339,7 @@ function ClassModal({ id, initialSession, onClose, onChanged }: { id: string; in
     if (!data) return;
     const ok = await confirm({
       title: `Encerrar a turma ${data.name}?`,
-      description: "As aulas de amanhã em diante saem da agenda e a quadra fica livre. Alunos, presenças e pagamentos continuam no histórico.",
+      description: "As aulas a partir de amanhã serão removidas da agenda e a quadra, liberada. Alunos, presenças e pagamentos permanecem no histórico.",
       confirmLabel: "Encerrar turma",
       danger: true,
     });
@@ -571,7 +571,7 @@ function Attendance({ data, initialSession, onSaved }: { data: ClassGroupDetail;
         ))}
       </Select>
       {data.students.length === 0 ? (
-        <p className="text-sm text-ink-muted">Matricule alunos para fazer a chamada.</p>
+        <p className="text-sm text-ink-muted">Matricule alunos para registrar a chamada.</p>
       ) : (
         <ul className="divide-y divide-line-soft rounded-lg border border-line">
           {data.students.map((s) => {
@@ -605,7 +605,7 @@ function Attendance({ data, initialSession, onSaved }: { data: ClassGroupDetail;
       )}
       {can("bookings.manage") && data.students.length > 0 && (
         <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-ink-muted">Para quem tem pacote, cada presença usa uma aula.</p>
+          <p className="text-xs text-ink-muted">Para alunos com pacote, cada presença consome uma aula.</p>
           <Button variant="primary" loading={saving} onClick={save} disabled={!session || session.date > today}>
             Salvar chamada
           </Button>

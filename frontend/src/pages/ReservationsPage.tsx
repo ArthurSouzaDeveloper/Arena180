@@ -185,7 +185,7 @@ export function ReservationsPage() {
       ) : reservations.length === 0 ? (
         <EmptyState
           icon={<CalendarCheck className="h-5 w-5" />}
-          title={filtered ? "Nenhuma reserva com esses filtros" : range === "proximas" ? "Nenhuma reserva marcada daqui para frente" : "Nenhuma reserva ainda"}
+          title={filtered ? "Nenhuma reserva com esses filtros" : range === "proximas" ? "Nenhuma reserva futura" : "Nenhuma reserva ainda"}
           description={filtered ? "Tente outro período ou limpe os filtros." : "Quando um cliente reservar pelo link, a reserva aparece aqui."}
           action={filtered ? <Button onClick={clear}>Limpar filtros</Button> : undefined}
         />

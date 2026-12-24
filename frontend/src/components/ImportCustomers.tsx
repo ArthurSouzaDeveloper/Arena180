@@ -89,7 +89,7 @@ export function ImportCustomersModal({ open, onClose, onDone }: { open: boolean;
         onClose();
       }}
       title="Importar clientes"
-      description="Traga a lista que você já tem. Ninguém que já está cadastrado é alterado."
+      description="Importe sua lista de clientes. Os cadastros existentes não serão alterados."
       size="lg"
       footer={
         preview ? (

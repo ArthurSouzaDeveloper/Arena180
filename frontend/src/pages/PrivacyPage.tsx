@@ -77,7 +77,7 @@ export function PrivacyPage() {
           <section>
             <h2>Seus direitos</h2>
             <p>
-              Você pode pedir uma cópia dos seus dados, corrigir o que estiver errado ou pedir que sejam apagados. Fale com a arena {contacts}.
+              Você pode pedir uma cópia dos seus dados, corrigir o que estiver errado ou pedir que sejam apagados. Entre em contato com a arena {contacts}.
             </p>
           </section>
           {info.address && <p className="text-sm text-ink-muted">{info.address}</p>}
