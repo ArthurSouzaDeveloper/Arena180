@@ -6,6 +6,8 @@ import { subscriptionService } from "../../application/services/subscriptionServ
 import { asyncHandler } from "../middlewares/errorHandler";
 import { authMiddleware, ownerMiddleware, requirePermission } from "../middlewares/auth";
 import { actorFrom, auditService } from "../../application/services/auditService";
+import { saveValidatedImage, upload } from "../../config/upload";
+import { AppError } from "../../domain/errors";
 
 const router = Router();
 
@@ -23,6 +25,7 @@ const createSchema = z.object({
   extraBlockPrice: z.coerce.number().min(0).optional(),
   mensalistaHourlyRate: z.coerce.number().positive().optional(),
   sport: z.string().trim().max(40).optional(),
+  description: z.string().trim().max(60, "Descrição muito longa (até 60 caracteres)").optional(),
 });
 
 const updateSchema = z.object({
@@ -33,6 +36,7 @@ const updateSchema = z.object({
   extraBlockPrice: z.coerce.number().min(0).optional(),
   mensalistaHourlyRate: z.coerce.number().positive().nullable().optional(),
   sport: z.string().trim().max(40).nullable().optional(),
+  description: z.string().trim().max(60, "Descrição muito longa (até 60 caracteres)").nullable().optional(),
   active: z.boolean().optional(),
 });
 
@@ -93,6 +97,28 @@ router.delete(
       summary: result.archived ? `Arquivou a quadra ${result.name}` : `Excluiu a quadra ${result.name}`,
     });
     res.json(result);
+  }),
+);
+
+router.post(
+  "/:id/foto",
+  manage,
+  upload.single("image"),
+  asyncHandler(async (req, res) => {
+    if (!req.file) throw new AppError("Escolha uma imagem");
+    const court = await courtService.setPhoto(req.params.id, req.auth!.quadraId!, saveValidatedImage(req.file));
+    await auditService.record(actorFrom(req), { action: "court.photo", entity: "court", entityId: court.id, summary: `Trocou a foto da quadra ${court.name}` });
+    res.json(court);
+  }),
+);
+
+router.delete(
+  "/:id/foto",
+  manage,
+  asyncHandler(async (req, res) => {
+    const court = await courtService.setPhoto(req.params.id, req.auth!.quadraId!, null);
+    await auditService.record(actorFrom(req), { action: "court.photo", entity: "court", entityId: court.id, summary: `Tirou a foto da quadra ${court.name}` });
+    res.json(court);
   }),
 );
 

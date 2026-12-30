@@ -15,6 +15,7 @@ interface CreateCourtInput {
   extraBlockPrice?: number;
   mensalistaHourlyRate?: number;
   sport?: string;
+  description?: string;
 }
 
 interface UpdateCourtInput {
@@ -25,6 +26,7 @@ interface UpdateCourtInput {
   extraBlockPrice?: number;
   mensalistaHourlyRate?: number | null;
   sport?: string | null;
+  description?: string | null;
   active?: boolean;
 }
 
@@ -87,6 +89,7 @@ export const courtService = {
     extraBlockPrice,
     mensalistaHourlyRate,
     sport,
+    description,
   }: CreateCourtInput) {
     if (slotMinutes !== undefined) assertValidSlotMinutes(slotMinutes);
 
@@ -100,6 +103,7 @@ export const courtService = {
         extraBlockPrice,
         mensalistaHourlyRate,
         sport: sport || null,
+        description: description || null,
         hours: {
           create: Array.from({ length: 7 }, (_, weekday) => ({
             weekday,
@@ -116,7 +120,13 @@ export const courtService = {
   async update(id: string, quadraId: string, data: UpdateCourtInput) {
     await assertOwnership(id, quadraId);
     if (data.slotMinutes !== undefined) assertValidSlotMinutes(data.slotMinutes);
-    return prisma.court.update({ where: { id }, data });
+    return prisma.court.update({ where: { id }, data: { ...data, description: data.description === undefined ? undefined : data.description || null } });
+  },
+
+  /** Saves or removes the court's photo on the public page; the old file stays on disk. */
+  async setPhoto(id: string, quadraId: string, photoUrl: string | null) {
+    await assertOwnership(id, quadraId);
+    return prisma.court.update({ where: { id }, data: { photoUrl } });
   },
 
   /**
