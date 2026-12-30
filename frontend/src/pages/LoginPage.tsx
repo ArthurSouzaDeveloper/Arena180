@@ -7,6 +7,7 @@ import { Button } from "../components/ui/Button";
 import { Alert } from "../components/ui/Alert";
 import { errorMessage } from "../lib/format";
 import { Logo } from "../components/Logo";
+import { BouncingDots, Doors } from "../components/Motion";
 
 export function LoginPage() {
   const { user, login } = useAuth();
@@ -15,12 +16,25 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [signupOpen, setSignupOpen] = useState(false);
+  // After a good sign-in the court gates close here, then the app opens them.
+  const [gate, setGate] = useState<"idle" | "pending" | "closing">("idle");
+
+  useEffect(() => {
+    if (!user || gate !== "pending") return;
+    setGate(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "idle" : "closing");
+  }, [user, gate]);
+
+  useEffect(() => {
+    if (gate !== "closing") return;
+    const t = window.setTimeout(() => setGate("idle"), 450);
+    return () => window.clearTimeout(t);
+  }, [gate]);
 
   useEffect(() => {
     api.get("/cadastro").then((res) => setSignupOpen(Boolean(res.data.open))).catch(() => undefined);
   }, []);
 
-  if (user) {
+  if (user && gate === "idle") {
     return <Navigate to={user.role === "SUPERADMIN" ? "/superadmin" : "/"} replace />;
   }
 
@@ -28,9 +42,11 @@ export function LoginPage() {
     event.preventDefault();
     setError(null);
     setSubmitting(true);
+    setGate("pending");
     try {
       await login(email, password);
     } catch (err) {
+      setGate("idle");
       setError(errorMessage(err, "E-mail ou senha inválidos"));
     } finally {
       setSubmitting(false);
@@ -62,8 +78,8 @@ export function LoginPage() {
           {error && <Alert tone="error">{error}</Alert>}
           <Input label="E-mail" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Input label="Senha" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Button type="submit" variant="primary" loading={submitting} className="w-full">
-            Entrar
+          <Button type="submit" variant="primary" disabled={submitting} className="w-full disabled:!opacity-100" aria-label={submitting ? "Entrando" : undefined}>
+            {submitting ? <BouncingDots /> : "Entrar"}
           </Button>
           <p className="text-center text-[13px] text-ink-muted">Esqueceu a senha? Entre em contato com o suporte do Arena180 para redefini-la.</p>
           {signupOpen && (
@@ -76,6 +92,7 @@ export function LoginPage() {
           )}
         </form>
       </div>
+      {gate === "closing" && <Doors phase="closing" />}
     </div>
   );
 }

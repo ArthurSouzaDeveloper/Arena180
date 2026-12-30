@@ -1,12 +1,12 @@
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { FullPageLoader } from "./FullPageLoader";
+import { IntroOverlay, SplashScreen } from "./Motion";
 
 export function SuperadminRoute() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <FullPageLoader />;
+    return <SplashScreen />;
   }
 
   if (!user) {
@@ -17,5 +17,10 @@ export function SuperadminRoute() {
     return <Navigate to="/" replace />;
   }
 
-  return <Outlet />;
+  return (
+    <>
+      <Outlet />
+      <IntroOverlay name={user.name} />
+    </>
+  );
 }

@@ -172,7 +172,9 @@ export function Layout() {
 
         <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-6 sm:px-8 sm:pt-7">
           <BillingBanner />
-          <Outlet />
+          <div key={location.pathname} className="a180-page">
+            <Outlet />
+          </div>
         </main>
       </div>
 
