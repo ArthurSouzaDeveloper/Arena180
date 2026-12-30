@@ -3,7 +3,7 @@ import { ImageIcon } from "lucide-react";
 import { fileUrl } from "../../lib/api";
 import { formatDate, formatMoney, todayIso, WEEKDAYS_SHORT } from "../../lib/format";
 import { PERIODS, periodOf } from "../../lib/publicArena";
-import { AvailabilitySlot, DayLevel, DaySummary, GridCourt, PublicCourt } from "../../types";
+import { AvailabilitySlot, DayLevel, DaySummary, PublicCourt } from "../../types";
 import { Skeleton } from "../ui/Skeleton";
 
 /** A white card with a numbered step title, used for each choice on the booking page. */
@@ -162,93 +162,6 @@ export function SlotPicker({ slots, price, value, onChange }: { slots: Availabil
           </div>
         );
       })}
-    </div>
-  );
-}
-
-const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const STEP = 30;
-
-/**
- * Every court of the day on one timeline, one row per court, so the player
- * can compare them at a glance. Courts with 90-minute slots line up with
- * the 60-minute ones because the columns are half-hours.
- */
-export function CourtGrid({
-  courts,
-  selected,
-  onSelect,
-}: {
-  courts: GridCourt[] | null;
-  selected: { courtId: string; startTime: string | null };
-  onSelect: (courtId: string, startTime: string) => void;
-}) {
-  if (!courts) return <Skeleton className="h-48 w-full" />;
-  const open = courts.filter((c) => c.open && c.slots.length > 0);
-  if (open.length === 0) return <p className="rounded-xl bg-surface-sunken p-4 text-sm text-ink-muted">Nenhuma quadra disponível neste dia.</p>;
-
-  const start = Math.floor(Math.min(...open.map((c) => toMin(c.slots[0].startTime))) / 60) * 60;
-  const end = Math.ceil(Math.max(...open.map((c) => toMin(c.slots[c.slots.length - 1].endTime))) / 60) * 60;
-  const cols = (end - start) / STEP;
-  const hours = Array.from({ length: (end - start) / 60 }, (_, i) => start / 60 + i);
-  const template = `minmax(170px, 200px) repeat(${cols}, minmax(26px, 1fr))`;
-
-  return (
-    <div className="overflow-x-auto rounded-xl border border-line">
-      <div className="min-w-max" style={{ minWidth: `${200 + cols * 30}px` }}>
-        <div className="grid border-b border-line bg-surface-sunken" style={{ gridTemplateColumns: template }}>
-          <div className="sticky left-0 z-10 bg-surface-sunken px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-ink-muted">Quadra</div>
-          {hours.map((h) => (
-            <div key={h} className="num py-2 text-center text-xs font-semibold text-ink-muted" style={{ gridColumn: "span 2" }}>
-              {String(h).padStart(2, "0")}h
-            </div>
-          ))}
-        </div>
-        {courts.map((court) => (
-          <div key={court.id} className="grid items-center border-b border-line last:border-b-0" style={{ gridTemplateColumns: template }}>
-            <div className="sticky left-0 z-10 flex items-center gap-2.5 bg-surface-raised px-3 py-2.5">
-              <CourtPhoto court={court} className="h-10 w-10 shrink-0 rounded-lg" />
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-ink">{court.name}</p>
-                {court.sport && <p className="truncate text-[11.5px] text-ink-muted">{court.sport}</p>}
-                <p className="num text-[11.5px] font-semibold text-ink">{formatMoney(court.hourlyRate)}</p>
-              </div>
-            </div>
-            {!court.open ? (
-              <div className="px-2 text-xs text-ink-muted" style={{ gridColumn: `2 / span ${cols}` }}>
-                Fechada neste dia
-              </div>
-            ) : (
-              court.slots.map((slot) => {
-                const from = (toMin(slot.startTime) - start) / STEP + 2;
-                const span = Math.max(1, (toMin(slot.endTime) - toMin(slot.startTime)) / STEP);
-                const active = selected.courtId === court.id && selected.startTime === slot.startTime;
-                return (
-                  <div key={slot.startTime} className="p-1" style={{ gridColumn: `${from} / span ${span}` }}>
-                    <button
-                      type="button"
-                      disabled={!slot.available}
-                      onClick={() => onSelect(court.id, slot.startTime)}
-                      aria-pressed={active}
-                      aria-label={`${court.name}, ${slot.startTime} às ${slot.endTime}${slot.available ? "" : ", reservado"}`}
-                      title={`${slot.startTime} às ${slot.endTime}`}
-                      className={`num flex h-11 w-full items-center justify-center rounded-lg border text-[11px] font-semibold transition-colors ${
-                        active
-                          ? "border-brand bg-brand text-brand-on"
-                          : slot.available
-                            ? "border-brand/30 bg-brand-soft text-brand hover:border-brand"
-                            : "cursor-not-allowed border-transparent bg-line-soft text-transparent"
-                      }`}
-                    >
-                      {slot.startTime}
-                    </button>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        ))}
-      </div>
     </div>
   );
 }

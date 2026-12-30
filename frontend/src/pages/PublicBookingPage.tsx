@@ -1,6 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CalendarClock, CalendarDays, CalendarPlus, Check, ChevronLeft, Clock, Hourglass, LayoutGrid, List, MapPin, Repeat, Share2, Wallet } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarPlus, Check, ChevronLeft, Clock, Hourglass, MapPin, Repeat, Share2, Wallet } from "lucide-react";
 import { api } from "../lib/api";
 import { Booking, DaySummary, GridCourt, MensalistaHours, MensalistaQuote, PublicCourt, Subscription } from "../types";
 import { addDaysIso, errorMessage, formatDate, formatMoney, todayIso, WEEKDAYS, WEEKDAYS_SHORT } from "../lib/format";
@@ -10,7 +10,7 @@ import { calendarUrl, mapsUrl } from "../lib/publicArena";
 import { PublicShell, StickyBar } from "../components/PublicShell";
 import { ArenaHero } from "../components/public/ArenaHero";
 import { ArenaAbout, ArenaEvents } from "../components/public/ArenaInfo";
-import { CourtCards, CourtGrid, CourtPhoto, DayStrip, durationLabel, SlotPicker, StepCard } from "../components/public/BookingPickers";
+import { CourtCards, CourtPhoto, DayStrip, durationLabel, SlotPicker, StepCard } from "../components/public/BookingPickers";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Field";
 import { Alert } from "../components/ui/Alert";
@@ -106,7 +106,6 @@ export function PublicBookingPage() {
   const { arenaName, brand, contactPhone, courts, notFound, bookingPaused, amenities, openingHours, events } = usePublicArena(slug);
   const shell = { arenaName, brand, privacyTo: `/agendar/${slug}/privacidade` };
   const [mode, setMode] = useState<"AVULSO" | "MENSALISTA">("AVULSO");
-  const [view, setView] = useState<"lista" | "grade">("lista");
   const [courtId, setCourtId] = useState("");
   const [date, setDate] = useState(todayIso());
   const [summary, setSummary] = useState<DaySummary[] | null>(null);
@@ -448,87 +447,41 @@ export function PublicBookingPage() {
                     <DayStrip days={days} summary={summary} value={date} onChange={setDate} />
                   </StepCard>
 
-                  {courts.length > 1 && (
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="hidden text-sm font-semibold text-ink-soft sm:block">
-                        {formatDate(date, { weekday: "long", day: "numeric", month: "long" })}
-                      </p>
-                      <div className="grid flex-1 grid-cols-2 gap-1 rounded-lg bg-surface-sunken p-1 sm:flex sm:flex-none" role="tablist" aria-label="Forma de ver os horários">
-                        {(
-                          [
-                            ["lista", "Por quadra", List],
-                            ["grade", "Todas as quadras", LayoutGrid],
-                          ] as const
-                        ).map(([value, label, Icon]) => (
-                          <button
-                            key={value}
-                            role="tab"
-                            aria-selected={view === value}
-                            onClick={() => setView(value)}
-                            className={`flex items-center justify-center gap-1.5 rounded-md px-3 py-2 text-[13px] font-semibold ${view === value ? "bg-surface-raised text-ink shadow-sm" : "text-ink-muted"}`}
-                          >
-                            <Icon className="h-3.5 w-3.5" /> {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
                   {error && <Alert tone="error">{error}</Alert>}
 
-                  {view === "grade" && courts.length > 1 ? (
-                    <StepCard step={2} title="Escolha a quadra e o horário">
-                      {gridFailed ? (
-                        <Alert tone="error">Não foi possível carregar os horários. Tente de novo.</Alert>
-                      ) : (
-                        <CourtGrid
-                          courts={grid}
-                          selected={{ courtId, startTime: selectedSlot }}
-                          onSelect={(id, start) => {
-                            if (id !== courtId) setWithExtraBlock(false);
-                            setCourtId(id);
-                            setSelectedSlot(start);
-                          }}
-                        />
-                      )}
+                  {courts.length > 1 && (
+                    <StepCard step={2} title="Escolha a quadra">
+                      <CourtCards courts={courts} value={courtId} onChange={pickCourt} />
                     </StepCard>
-                  ) : (
-                    <>
-                      {courts.length > 1 && (
-                        <StepCard step={2} title="Escolha a quadra">
-                          <CourtCards courts={courts} value={courtId} onChange={pickCourt} />
-                        </StepCard>
-                      )}
-                      <StepCard
-                        step={courts.length > 1 ? 3 : 2}
-                        title="Escolha o horário"
-                        aside={
-                          selectedCourt && (
-                            <span className="num text-[13px] text-ink-muted">
-                              {courts.length === 1 && `${selectedCourt.name} · `}
-                              {durationLabel(selectedCourt.slotMinutes)} · {formatMoney(selectedCourt.hourlyRate)}
-                            </span>
-                          )
-                        }
-                      >
-                        {gridFailed ? (
-                          <Alert tone="error">Não foi possível carregar os horários. Tente de novo.</Alert>
-                        ) : !grid ? (
-                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                            {Array.from({ length: 10 }, (_, i) => (
-                              <Skeleton key={i} className="h-14" />
-                            ))}
-                          </div>
-                        ) : !courtDay || !courtDay.open ? (
-                          <Alert tone="warn">Quadra fechada neste dia.</Alert>
-                        ) : courtDay.slots.every((s) => !s.available) ? (
-                          <Alert tone="warn">Todos os horários deste dia já foram reservados. Escolha outro dia ou outra quadra.</Alert>
-                        ) : (
-                          <SlotPicker slots={courtDay.slots} price={selectedCourt?.hourlyRate ?? "0"} value={selectedSlot} onChange={setSelectedSlot} />
-                        )}
-                      </StepCard>
-                    </>
                   )}
+                  <StepCard
+                    step={courts.length > 1 ? 3 : 2}
+                    title="Escolha o horário"
+                    aside={
+                      selectedCourt && (
+                        <span className="num text-[13px] text-ink-muted">
+                          {courts.length === 1 && `${selectedCourt.name} · `}
+                          {durationLabel(selectedCourt.slotMinutes)} · {formatMoney(selectedCourt.hourlyRate)}
+                        </span>
+                      )
+                    }
+                  >
+                    {gridFailed ? (
+                      <Alert tone="error">Não foi possível carregar os horários. Tente de novo.</Alert>
+                    ) : !grid ? (
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                        {Array.from({ length: 10 }, (_, i) => (
+                          <Skeleton key={i} className="h-14" />
+                        ))}
+                      </div>
+                    ) : !courtDay || !courtDay.open ? (
+                      <Alert tone="warn">Quadra fechada neste dia.</Alert>
+                    ) : courtDay.slots.every((s) => !s.available) ? (
+                      <Alert tone="warn">Todos os horários deste dia já foram reservados. Escolha outro dia ou outra quadra.</Alert>
+                    ) : (
+                      <SlotPicker slots={courtDay.slots} price={selectedCourt?.hourlyRate ?? "0"} value={selectedSlot} onChange={setSelectedSlot} />
+                    )}
+                  </StepCard>
 
                   {selectedSlot && extraOffered && selectedCourt && (
                     <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line bg-surface-raised p-4 text-sm lg:hidden">
