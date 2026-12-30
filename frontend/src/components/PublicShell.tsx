@@ -111,9 +111,9 @@ export function ArenaIntro({ brand, contactPhone }: { brand: ArenaBrand | null; 
 }
 
 /** Bottom action bar that stays on screen on phones. */
-export function StickyBar({ children }: { children: ReactNode }) {
+export function StickyBar({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised/95 backdrop-blur">
+    <div className={`fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface-raised/95 backdrop-blur ${className}`}>
       <div className="mx-auto max-w-2xl px-5 py-3">{children}</div>
     </div>
   );
