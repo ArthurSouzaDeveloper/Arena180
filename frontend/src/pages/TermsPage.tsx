@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Logo } from "../components/Logo";
 
 /**
  * Plain-language terms of use for arenas. It states only what the product
@@ -9,8 +10,7 @@ export function TermsPage() {
     <div className="force-light min-h-screen bg-surface text-ink">
       <header className="bg-navy text-white">
         <div className="mx-auto flex max-w-2xl items-center gap-2.5 px-5 py-5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2F6BFF] text-sm font-extrabold">180</span>
-          <span className="text-lg font-bold">Arena180 · Termos de uso</span>
+          <Logo tone="dark" size={36} label="Arena180 · Termos de uso" textClassName="text-lg" />
         </div>
       </header>
       <article className="mx-auto max-w-2xl space-y-5 px-5 py-8 text-[15px] leading-relaxed text-ink-soft [&_h2]:mb-1 [&_h2]:text-base [&_h2]:font-bold [&_h2]:text-ink">

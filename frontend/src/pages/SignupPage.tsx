@@ -8,6 +8,7 @@ import { Input } from "../components/ui/Field";
 import { Button } from "../components/ui/Button";
 import { Alert } from "../components/ui/Alert";
 import { FullPageLoader } from "../components/FullPageLoader";
+import { Logo } from "../components/Logo";
 
 interface SignupInfo {
   open: boolean;
@@ -57,10 +58,7 @@ export function SignupPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_560px]">
       <div className="relative hidden flex-col justify-between overflow-hidden bg-navy p-12 text-white lg:flex">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#2F6BFF] text-sm font-extrabold">180</span>
-          <span className="text-lg font-bold">Arena180</span>
-        </div>
+        <Logo tone="dark" size={36} textClassName="text-lg" />
         <div className="max-w-md">
           <p className="text-[34px] font-bold leading-tight tracking-tight">Sua arena funcionando no Arena180 em poucos minutos.</p>
           <ul className="mt-6 space-y-3 text-[15px] text-[#DCE3EE]">
