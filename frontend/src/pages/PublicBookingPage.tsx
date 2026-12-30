@@ -744,7 +744,7 @@ function BookingTicket({
           )}
           {court && (
             <div className="relative">
-              <CourtPhoto court={court} className="h-28 w-full" />
+              <CourtPhoto court={court} fallbackUrl={brand?.coverUrl} className="h-28 w-full" />
               {arenaName && <span className="absolute bottom-3 left-3 rounded-full bg-white px-3 py-1 text-xs font-bold text-ink shadow">{arenaName}</span>}
             </div>
           )}

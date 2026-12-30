@@ -68,8 +68,17 @@ export function DayStrip({ days, summary, value, onChange }: { days: string[]; s
   );
 }
 
-function CourtPhoto({ court, className = "" }: { court: { photoUrl: string | null; name: string }; className?: string }) {
-  const photo = fileUrl(court.photoUrl);
+function CourtPhoto({
+  court,
+  className = "",
+  fallbackUrl,
+}: {
+  court: { photoUrl: string | null; name: string };
+  className?: string;
+  /** Image used when the court has no photo of its own (e.g. the arena cover). */
+  fallbackUrl?: string | null;
+}) {
+  const photo = fileUrl(court.photoUrl ?? fallbackUrl);
   return photo ? (
     <img src={photo} alt="" className={`object-cover ${className}`} />
   ) : (
