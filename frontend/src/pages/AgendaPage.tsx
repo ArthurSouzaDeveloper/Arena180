@@ -80,6 +80,13 @@ export function AgendaPage() {
   const [day, setDay] = useState<AgendaDay | null>(null);
   const [selected, setSelected] = useState<Booking | null>(null);
   const [quick, setQuick] = useState<QuickBookingDefaults | null>(null);
+  // The booking just made at the counter lights up for a moment.
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = window.setTimeout(() => setFlash(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [flash]);
   const [paying, setPaying] = useState<Booking | null>(null);
   const [mobileCourt, setMobileCourt] = useState<string>("");
   const [, setTick] = useState(0);
@@ -242,7 +249,7 @@ export function AgendaPage() {
                           key={b.id}
                           onClick={() => setSelected(b)}
                           style={style}
-                          className={`absolute inset-x-1.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-shadow hover:shadow-md ${tone.box}`}
+                          className={`absolute inset-x-1.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-shadow hover:shadow-md ${tone.box} ${flash === b.id ? "a180-glow z-10" : ""}`}
                         >
                           <span className={`flex items-center gap-1 truncate text-[13px] font-semibold ${tone.text}`}>
                             <span className="truncate">{b.customerName}</span>
@@ -318,7 +325,7 @@ export function AgendaPage() {
                       {cell.kind === "booking" && cell.booking ? (
                         <button
                           onClick={() => setSelected(cell.booking!)}
-                          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${bookingTone(cell.booking).box}`}
+                          className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left ${bookingTone(cell.booking).box} ${flash === cell.booking.id ? "a180-glow" : ""}`}
                         >
                           <span className="num w-[52px] text-sm font-bold text-ink">{toTime(cell.start)}</span>
                           <span className="min-w-0 flex-1">
@@ -376,7 +383,10 @@ export function AgendaPage() {
         onClose={() => setPaying(null)}
         onChanged={load}
       />
-      <QuickBookingModal open={quick !== null} onClose={() => setQuick(null)} onCreated={load} courts={courts} defaults={quickDefaults} />
+      <QuickBookingModal open={quick !== null} onClose={() => setQuick(null)} onCreated={(id) => {
+          load();
+          if (id) setFlash(id);
+        }} courts={courts} defaults={quickDefaults} />
     </div>
   );
 }

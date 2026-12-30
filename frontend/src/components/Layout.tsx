@@ -7,6 +7,7 @@ import { useTheme } from "../lib/theme";
 import { CommandPalette } from "./CommandPalette";
 import { BillingBanner } from "./Billing";
 import { visibleNavGroups } from "./navigation";
+import { Logo } from "./Logo";
 
 const COLLAPSE_KEY = "arena180:sidebar-collapsed";
 
@@ -16,10 +17,7 @@ function Sidebar({ collapsed, onToggle, onNavigate }: { collapsed: boolean; onTo
     <div className="flex h-full flex-col gap-6 bg-navy px-3 py-5 text-[#C9D3E3]">
       <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between px-2"}`}>
         {!collapsed && (
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2F6BFF] text-[13px] font-extrabold tracking-tight text-white">180</span>
-            <span className="text-[17px] font-bold tracking-tight text-white">Arena180</span>
-          </div>
+          <Logo tone="dark" size={32} />
         )}
         {onToggle && (
           <button
@@ -174,7 +172,9 @@ export function Layout() {
 
         <main className="mx-auto w-full max-w-[1240px] px-4 pb-16 pt-6 sm:px-8 sm:pt-7">
           <BillingBanner />
-          <Outlet />
+          <div key={location.pathname} className="a180-page">
+            <Outlet />
+          </div>
         </main>
       </div>
 

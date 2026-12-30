@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, CheckCheck, HandCoins, MessageCircle, Undo2, UserRound, UserX, X } from "lucide-react";
+import { CalendarClock, Check, CheckCheck, HandCoins, MessageCircle, Undo2, UserRound, UserX, X } from "lucide-react";
 import { paymentBadge } from "./PaymentModal";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -120,12 +120,12 @@ export function QuickBookingModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreated: () => void;
+  onCreated: (bookingId?: string) => void;
   courts: AgendaCourt[];
   defaults: QuickBookingDefaults;
 }) {
   const { can } = useAuth();
-  const { toast } = useFeedback();
+  const { celebrate } = useFeedback();
   const [who, setWho] = useState<{ customer?: Pick<CustomerListItem, "id" | "name" | "phone">; name: string; phone: string }>({ name: "", phone: "" });
   const [courtId, setCourtId] = useState("");
   const [date, setDate] = useState(defaults.date);
@@ -134,6 +134,7 @@ export function QuickBookingModal({
   const [price, setPrice] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const canSetPrice = can("courts.manage");
 
@@ -146,6 +147,7 @@ export function QuickBookingModal({
     setSlots(1);
     setNotes("");
     setError("");
+    setDone(false);
   }, [open, defaults, courts]);
 
   const court = courts.find((c) => c.id === courtId);
@@ -158,7 +160,7 @@ export function QuickBookingModal({
     setSaving(true);
     setError("");
     try {
-      await api.post("/reservas", {
+      const res = await api.post("/reservas", {
         courtId,
         date,
         startTime,
@@ -167,8 +169,11 @@ export function QuickBookingModal({
         ...(canSetPrice && price !== "" ? { price: Number(price) } : {}),
         notes: notes || undefined,
       });
-      toast(`Reserva de ${who.customer?.name ?? who.name} marcada`);
-      onCreated();
+      // The button turns green for a moment, then the badge drops and the slot lights up.
+      setDone(true);
+      await new Promise((r) => window.setTimeout(r, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 550));
+      celebrate("Reserva marcada!", `${who.customer?.name ?? who.name} · ${startTime}`);
+      onCreated(res.data?.id);
       onClose();
     } catch (err) {
       setError(errorMessage(err, "Não foi possível reservar."));
@@ -223,8 +228,15 @@ export function QuickBookingModal({
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button type="submit" variant="primary" loading={saving}>
-            Reservar
+          <Button
+            type="submit"
+            variant="primary"
+            loading={saving && !done}
+            disabled={done}
+            className={done ? "a180-pop !border-[#16A34A] !bg-[#16A34A] !opacity-100" : ""}
+            icon={done ? <Check className="h-4 w-4" strokeWidth={3} /> : undefined}
+          >
+            {done ? "Marcada" : "Reservar"}
           </Button>
         </div>
       </form>

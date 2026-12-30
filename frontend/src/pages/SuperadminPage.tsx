@@ -15,6 +15,7 @@ import { Badge } from "../components/ui/Badge";
 import { Alert } from "../components/ui/Alert";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
+import { LogoMark } from "../components/Logo";
 
 function slugify(value: string) {
   return value
@@ -85,7 +86,7 @@ export function SuperadminPage() {
     <div className="min-h-screen">
       <header className="flex items-center justify-between bg-navy px-4 py-3 text-white sm:px-8">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2F6BFF] text-[13px] font-extrabold">180</span>
+          <LogoMark size={32} />
           <div>
             <p className="text-sm font-semibold">Arena180 · Administração</p>
             <p className="text-xs text-[#8FA0BA]">{user?.name}</p>

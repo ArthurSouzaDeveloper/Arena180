@@ -54,7 +54,7 @@ export function PublicShell({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-2xl px-5 pb-36 pt-6">{children}</main>
+      <main className="a180-page mx-auto max-w-2xl px-5 pb-36 pt-6">{children}</main>
       {footer}
       <p className="pb-8 text-center text-xs text-ink-muted">
         {privacyTo && (

@@ -16,6 +16,7 @@ import { Input } from "../components/ui/Field";
 import { Alert } from "../components/ui/Alert";
 import { Skeleton } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
+import { BouncingCheck, JumpingText, PrintedTicket, Ripple } from "../components/Motion";
 
 const CANCEL_HOURS = 24;
 const DAYS_AHEAD = 14;
@@ -304,10 +305,13 @@ export function PublicBookingPage() {
     return (
       <PublicShell {...shell}>
         <div className="text-center">
-          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mens-soft text-mens">
-            <Repeat className="h-7 w-7" />
+          <span className="relative mx-auto block h-16 w-16">
+            <Ripple color="rgb(var(--c-mens))" delay={0.3} />
+            <span className="a180-pop relative flex h-16 w-16 items-center justify-center rounded-full bg-mens-soft text-mens">
+              <Repeat className="h-7 w-7" />
+            </span>
           </span>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight">Horário fixo confirmado</h1>
+          <h1 className="a180-rise mt-4 text-2xl font-bold tracking-tight">Horário fixo confirmado</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Toda {WEEKDAYS[confirmedSubscription.weekday].toLowerCase()}, das {confirmedSubscription.startTime} às {confirmedSubscription.endTime},
             até que haja cancelamento pelo cliente ou pela arena.
@@ -712,17 +716,35 @@ function BookingTicket({
   const shortcut = "flex flex-col items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-2 py-3 text-xs font-semibold text-white hover:bg-white/20";
 
   return (
-    <div className="force-light min-h-screen bg-navy text-white" style={{ ...theme?.style, background: theme?.header.background }}>
+    <div className="a180-fill force-light min-h-screen bg-navy text-white" style={{ ...theme?.style, background: theme?.header.background }}>
       <div className="mx-auto flex min-h-screen max-w-md flex-col px-5 pb-8 pt-12">
         <div className="text-center" style={{ color: theme?.header.color }}>
-          <span className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ${deposit ? "bg-warn-soft text-warn" : "bg-white text-ok"}`}>
-            {deposit ? <Hourglass className="h-8 w-8" /> : <Check className="h-8 w-8" strokeWidth={3} />}
-          </span>
-          <h1 className="mt-4 text-[26px] font-extrabold tracking-tight">{deposit ? "Horário reservado, falta o sinal" : "Reserva confirmada"}</h1>
-          <p className="mt-1 text-sm opacity-85">{deposit ? "O horário permanece reservado até o pagamento do sinal." : "Apresente esta tela na arena, se necessário."}</p>
+          {deposit ? (
+            <span className="a180-pop mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warn-soft text-warn">
+              <Hourglass className="h-8 w-8" />
+            </span>
+          ) : (
+            <BouncingCheck />
+          )}
+          <h1 className="mt-4 text-[26px] font-extrabold tracking-tight" aria-label={deposit ? "Horário reservado, falta o sinal" : "Reserva confirmada!"}>
+            <span aria-hidden>
+              <JumpingText text={deposit ? "Horário reservado, falta o sinal" : "Reserva confirmada!"} delay={0.8} step={deposit ? 0.02 : 0.03} />
+            </span>
+          </h1>
+          <p className="a180-rise mt-1 text-sm opacity-85" style={{ animationDelay: "1.3s" }}>{deposit ? "O horário permanece reservado até o pagamento do sinal." : "Apresente esta tela na arena, se necessário."}</p>
         </div>
 
-        <div className="mt-7 overflow-hidden rounded-3xl bg-surface-raised text-ink shadow-2xl">
+        <PrintedTicket delay={1.5}>
+        <div className="a180-shake relative overflow-hidden rounded-3xl bg-surface-raised text-ink shadow-2xl" style={{ animationDelay: "2.95s" }}>
+          {!deposit && (
+            <span
+              aria-hidden
+              className="a180-stamp absolute right-3 top-3 z-10 rounded-md border-[3px] border-[#16A34A] bg-white/90 px-2 py-0.5 text-[13px] font-black tracking-wider text-[#16A34A]"
+              style={{ animationDelay: "2.6s" }}
+            >
+              CONFIRMADA
+            </span>
+          )}
           {court && (
             <div className="relative">
               <CourtPhoto court={court} className="h-28 w-full" />
@@ -777,8 +799,9 @@ function BookingTicket({
             )}
           </div>
         </div>
+        </PrintedTicket>
 
-        <div className="mt-4 grid grid-cols-3 gap-2" style={{ color: theme?.header.color }}>
+        <div className="a180-rise mt-2 grid grid-cols-3 gap-2" style={{ color: theme?.header.color, animationDelay: "2.7s" }}>
           <a
             className={shortcut}
             href={calendarUrl({ title: `${courtLabel} · ${arenaName ?? "Arena"}`, date: day, startTime: booking.startTime, endTime: booking.endTime, location: brand?.address })}
@@ -801,7 +824,7 @@ function BookingTicket({
           )}
         </div>
 
-        <div className="mt-auto space-y-3 pt-8">
+        <div className="a180-rise mt-auto space-y-3 pt-8" style={{ animationDelay: "2.9s" }}>
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={onRestart} className="h-12 rounded-xl bg-white text-[15px] font-bold text-brand">
               Fazer outra reserva

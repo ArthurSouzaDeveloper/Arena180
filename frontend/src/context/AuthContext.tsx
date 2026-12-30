@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useContext, useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { markWelcome } from "../components/Motion";
 import { Permission, Quadra, User } from "../types";
 
 interface AuthContextValue {
@@ -43,12 +44,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(email: string, password: string) {
     const res = await api.post("/auth/login", { email, password });
     localStorage.setItem("arena180:token", res.data.token);
+    markWelcome();
     setUser(res.data.user);
     setQuadra(res.data.quadra);
   }
 
   async function loginWithToken(token: string) {
     localStorage.setItem("arena180:token", token);
+    markWelcome();
     const res = await api.get("/auth/me");
     setUser({ id: res.data.id, name: res.data.name, email: res.data.email, role: res.data.role, permissions: res.data.permissions ?? [] });
     setQuadra(res.data.quadra);
