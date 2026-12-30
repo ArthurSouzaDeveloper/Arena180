@@ -14,6 +14,7 @@ import { Badge } from "../components/ui/Badge";
 import { Skeleton, SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { PaymentModal } from "../components/PaymentModal";
+import { MoneyInput } from "../components/ui/NumberFields";
 
 type PeriodKey = "mes" | "anterior" | "7d" | "custom";
 
@@ -157,7 +158,7 @@ function EntryModal({ open, onClose, onSaved, initialType }: { open: boolean; on
               <option key={c}>{c}</option>
             ))}
           </Select>
-          <Input label="Valor (R$)" type="number" min="0.01" step="0.01" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
+          <MoneyInput label="Valor (R$)" min={0.01} max={10000000} value={form.amount} onValueChange={(amount) => setForm({ ...form, amount })} required />
           <Input label="Vencimento" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} required />
           <Select label="Situação" value={form.paid ? "pago" : "pendente"} onChange={(e) => setForm({ ...form, paid: e.target.value === "pago" })}>
             <option value="pago">{form.type === "DESPESA" ? "Já paga" : "Já recebida"}</option>

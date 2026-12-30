@@ -14,6 +14,13 @@ describe("reservas públicas", () => {
     expect(Number(res.body.totalPrice)).toBe(150);
   });
 
+  it("recusa celular inválido na reserva online", async () => {
+    const { slug, court } = await createArena();
+    const res = await book(slug, court.id, dayFromToday(7), "18:00", "Cliente", "1199999000012");
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/Telefone inválido/);
+  });
+
   it("recusa o mesmo horário duas vezes", async () => {
     const { slug, court } = await createArena();
     const date = dayFromToday(7);

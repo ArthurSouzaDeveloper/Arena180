@@ -11,6 +11,7 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Field";
 import { Alert } from "../components/ui/Alert";
 import { EmptyState } from "../components/ui/EmptyState";
+import { PhoneInput } from "../components/ui/NumberFields";
 
 export function MyBookingsPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -59,15 +60,11 @@ export function MyBookingsPage() {
   return (
     <PublicShell arenaName={arenaName} brand={brand} privacyTo={`/agendar/${slug}/privacidade`} subtitle="Minhas reservas" backTo={`/agendar/${slug}`}>
       <form onSubmit={search} className="space-y-3">
-        <Input
+        <PhoneInput
           label="Celular usado na reserva"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
           required
-          placeholder="(11) 99999-9999"
           value={phone}
-          onChange={(e) => setPhone(e.target.value)}
+          onValueChange={setPhone}
         />
         <Button type="submit" variant="primary" loading={loading} className="w-full">
           Ver minhas reservas

@@ -13,12 +13,12 @@ router.use(ownerMiddleware);
 router.use(requirePermissionForWrites("products.manage"));
 
 // Multipart forms send everything as text: "" means "not informed".
-const optionalNumber = z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), z.coerce.number().min(0).optional());
-const nullableNumber = z.preprocess((v) => (v === "" || v === "null" ? null : v), z.coerce.number().min(0).nullable().optional());
+const optionalNumber = z.preprocess((v) => (v === "" || v === null || v === undefined ? undefined : v), z.coerce.number().min(0).max(100000).optional());
+const nullableNumber = z.preprocess((v) => (v === "" || v === "null" ? null : v), z.coerce.number().min(0).max(100000).nullable().optional());
 
 const createSchema = z.object({
   name: z.string().trim().min(1),
-  price: z.coerce.number().positive(),
+  price: z.coerce.number().positive().max(100000),
   category: z.string().trim().max(40).optional(),
   minStock: optionalNumber,
   cost: optionalNumber,
@@ -27,7 +27,7 @@ const createSchema = z.object({
 
 const updateSchema = z.object({
   name: z.string().trim().min(1).optional(),
-  price: z.coerce.number().positive().optional(),
+  price: z.coerce.number().positive().max(100000).optional(),
   category: z.string().trim().max(40).nullable().optional(),
   minStock: nullableNumber,
   cost: nullableNumber,
@@ -87,7 +87,7 @@ router.post(
       .object({
         type: z.enum(["ENTRADA", "PERDA", "AJUSTE"]),
         quantity: z.coerce.number().int().min(0).max(100000),
-        unitCost: z.coerce.number().min(0).optional(),
+        unitCost: z.coerce.number().min(0).max(100000).optional(),
         reason: z.string().trim().max(200).optional(),
       })
       .parse(req.body);

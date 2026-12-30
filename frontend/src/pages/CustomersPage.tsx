@@ -15,6 +15,7 @@ import { Modal } from "../components/ui/Modal";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Badge, bookingStatusBadge } from "../components/ui/Badge";
+import { PhoneInput } from "../components/ui/NumberFields";
 
 const PAGE_SIZE = 50;
 
@@ -65,7 +66,7 @@ function CustomerForm({
     <form onSubmit={submit} className="space-y-4">
       <Input label="Nome" value={form.name} onChange={set("name")} required minLength={2} autoComplete="off" />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label="Telefone (WhatsApp)" value={form.phone} onChange={set("phone")} inputMode="tel" placeholder="(11) 98888-7777" />
+        <PhoneInput label="Telefone (WhatsApp)" value={form.phone} onValueChange={(phone) => setForm({ ...form, phone })} />
         <Input label="E-mail" type="email" value={form.email} onChange={set("email")} placeholder="Opcional" />
       </div>
       <div>

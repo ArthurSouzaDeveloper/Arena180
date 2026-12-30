@@ -13,13 +13,13 @@ router.use(ownerMiddleware);
 const itemSchema = z.object({
   productId: z.string().uuid().optional(),
   name: z.string().min(1),
-  unitPrice: z.coerce.number().nonnegative(),
-  quantity: z.coerce.number().int().positive(),
+  unitPrice: z.coerce.number().nonnegative().max(100000),
+  quantity: z.coerce.number().int().positive().max(500),
 });
 
 const createSchema = z.object({
-  courtValue: z.coerce.number().nonnegative(),
-  playersCount: z.coerce.number().int().positive(),
+  courtValue: z.coerce.number().nonnegative().max(100000),
+  playersCount: z.coerce.number().int().positive().max(200),
   playedAt: z.string().optional(),
   items: z.array(itemSchema).default([]),
 });

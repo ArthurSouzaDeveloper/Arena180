@@ -1,7 +1,7 @@
 import { PaymentMethod, Prisma, TournamentFormat } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 import { openSessionId } from "./cashService";
 import { METHOD_LABELS } from "./financeService";
@@ -127,7 +127,7 @@ export const tournamentService = {
     const t = await findTournament(actor.quadraId, tournamentId);
     if (t.status !== "INSCRICOES") throw new AppError("As inscrições desse torneio já fecharam");
     const phone = input.contactPhone ? normalizePhone(input.contactPhone) : null;
-    if (phone && phone.length < 10) throw new AppError("Telefone inválido. Use DDD + número.");
+    if (phone && !isValidPhone(phone)) throw new AppError(PHONE_ERROR);
     const dup = await prisma.tournamentTeam.findFirst({ where: { tournamentId, name: { equals: input.name.trim(), mode: "insensitive" } } });
     if (dup) throw new ConflictError("Já tem um time com esse nome");
     return prisma.tournamentTeam.create({ data: { tournamentId, name: input.name.trim(), contactName: input.contactName || null, contactPhone: phone } });

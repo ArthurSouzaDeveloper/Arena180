@@ -8,7 +8,7 @@ import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
 import { openSessionId } from "./cashService";
 import { METHOD_LABELS, paidByBooking } from "./financeService";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 
 const log = logger.child({ component: "subscriptionService" });
 
@@ -298,6 +298,7 @@ export const subscriptionService = {
   },
 
   async create(quadraSlug: string, courtId: string, input: CreateSubscriptionInput) {
+    if (!isValidPhone(normalizePhone(input.customerPhone))) throw new AppError(PHONE_ERROR);
     const quadra = await findQuadraBySlug(quadraSlug);
     await findActiveCourt(quadra.id, courtId);
 
@@ -507,7 +508,8 @@ export const subscriptionService = {
       const name = input.customerName?.trim();
       if (!name || name.length < 2) throw new AppError("Informe o nome do cliente");
       const phone = normalizePhone(input.customerPhone);
-      if (phone.length < 10) throw new AppError("Informe o telefone do mensalista com DDD");
+      if (!phone) throw new AppError("Informe o telefone do mensalista com DDD");
+      if (!isValidPhone(phone)) throw new AppError(PHONE_ERROR);
       customer = { name, phone };
     }
 

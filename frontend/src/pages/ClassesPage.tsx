@@ -15,6 +15,7 @@ import { Badge } from "../components/ui/Badge";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { CustomerPicker } from "../components/BookingModals";
+import { IntegerInput, MoneyInput, PhoneInput } from "../components/ui/NumberFields";
 
 const METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO", "OUTRO"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -173,7 +174,7 @@ function TeachersModal({ onClose }: { onClose: () => void }) {
     <Modal open onClose={onClose} size="md" title="Professores" description="Profissionais que ministram aulas na arena. Não é necessário acesso ao sistema.">
       <form onSubmit={add} className="mb-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
         <Input label="Nome" value={name} onChange={(e) => setName(e.target.value)} required />
-        <Input label="Celular" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <PhoneInput label="Celular" value={phone} onValueChange={setPhone} />
         <Button type="submit" variant="primary" loading={saving}>
           Adicionar
         </Button>
@@ -291,9 +292,9 @@ function NewClassModal({ onClose, onCreated }: { onClose: () => void; onCreated:
           <Input label="Fim" type="time" step={300} value={form.endTime} onChange={set("endTime")} required />
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Input label="Vagas" type="number" min={1} value={form.capacity} onChange={set("capacity")} required />
-          <Input label="Mensalidade (R$)" type="number" min={0} step="0.01" value={form.monthlyPrice} onChange={set("monthlyPrice")} required />
-          <Input label="Aula avulsa no pacote (R$)" type="number" min={0} step="0.01" value={form.classPrice} onChange={set("classPrice")} hint="Deixe em branco caso não haja pacote." />
+          <IntegerInput label="Vagas" min={1} max={200} value={form.capacity} onValueChange={(capacity) => setForm({ ...form, capacity })} required />
+          <MoneyInput label="Mensalidade (R$)" min={0} value={form.monthlyPrice} onValueChange={(monthlyPrice) => setForm({ ...form, monthlyPrice })} required />
+          <MoneyInput label="Aula avulsa no pacote (R$)" min={0} value={form.classPrice} onValueChange={(classPrice) => setForm({ ...form, classPrice })} hint="Deixe em branco caso não haja pacote." />
         </div>
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
@@ -508,7 +509,7 @@ function ReceiveModal({ student, group, onClose, onDone }: { student: ClassStude
   return (
     <Modal open onClose={onClose} size="sm" title={isPackage ? "Vender pacote de aulas" : `Mensalidade de ${monthName}`} description={`${student.customer.name} · ${group.name}`}>
       <div className="space-y-4">
-        {isPackage && <Input label="Quantas aulas" type="number" min={1} max={100} value={classes} onChange={(e) => setClasses(e.target.value)} />}
+        {isPackage && <IntegerInput label="Quantas aulas" min={1} max={100} value={classes} onValueChange={setClasses} />}
         <div>
           <p className="mb-1.5 text-[13px] font-medium text-ink-soft">Forma de pagamento</p>
           <MethodPicker value={method} onChange={setMethod} />

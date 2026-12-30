@@ -3,7 +3,7 @@ import { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
 import { addDaysIso, addMinutes, brazilTodayIso, overlaps, toBrazilDateTime, weekdayOfIso } from "../../domain/time";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
 import { withPaidAmount } from "./financeService";
@@ -413,6 +413,7 @@ export const bookingService = {
   },
 
   async create(quadraSlug: string, courtId: string, input: CreateBookingInput) {
+    if (!isValidPhone(normalizePhone(input.customerPhone))) throw new AppError(PHONE_ERROR);
     const quadra = await findQuadraBySlug(quadraSlug);
     const court = await findActiveCourt(quadra.id, courtId);
 
@@ -691,7 +692,7 @@ export const bookingService = {
       const name = input.customerName?.trim();
       if (!name || name.length < 2) throw new AppError("Informe o nome do cliente");
       const phone = normalizePhone(input.customerPhone);
-      if (input.customerPhone && phone.length < 10) throw new AppError("Telefone inválido. Use DDD + número.");
+      if (input.customerPhone && !isValidPhone(phone)) throw new AppError(PHONE_ERROR);
       if (phone) {
         customer = { name, phone };
       } else {

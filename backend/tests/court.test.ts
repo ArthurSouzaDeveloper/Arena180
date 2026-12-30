@@ -3,6 +3,23 @@ import { app, book, createArena, dayFromToday, prisma, request, resetDatabase } 
 
 beforeEach(resetDatabase);
 
+describe("cadastrar quadra", () => {
+  it("aceita os campos opcionais vazios, como a tela envia", async () => {
+    const { auth } = await createArena();
+    const res = await request(app)
+      .post("/api/courts")
+      .set(auth)
+      .send({ name: "Society 2", hourlyRate: 150.5, slotMinutes: 60, extraBlockMinutes: 0, mensalistaHourlyRate: null, sport: null, description: null });
+    expect(res.status).toBe(201);
+  });
+
+  it("recusa preço acima do limite", async () => {
+    const { auth } = await createArena();
+    const res = await request(app).post("/api/courts").set(auth).send({ name: "Cara", hourlyRate: 1e9, slotMinutes: 60 });
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("excluir quadra", () => {
   it("apaga de vez uma quadra que nunca teve reserva", async () => {
     const { court, auth } = await createArena();

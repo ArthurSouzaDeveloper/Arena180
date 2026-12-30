@@ -23,7 +23,7 @@ const signupSchema = z.object({
   arenaName: z.string().trim().min(3, "Nome da arena muito curto").max(80),
   ownerName: z.string().trim().min(2, "Informe seu nome").max(120),
   email: z.string().trim().email("E-mail inválido").max(160),
-  phone: z.string().trim().min(10, "Informe o celular com DDD").max(30),
+  phone: z.string().trim().min(1, "Informe o celular com DDD").max(30),
   password: z.string().min(10, "A senha precisa ter pelo menos 10 caracteres").max(200),
   acceptedTerms: z.literal(true, { errorMap: () => ({ message: "Aceite os termos de uso para continuar" }) }),
 });

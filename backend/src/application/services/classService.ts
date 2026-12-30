@@ -1,7 +1,7 @@
 import { EnrollmentPlan, PaymentMethod, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 import { addDaysIso, brazilTodayIso, overlaps, weekdayOfIso } from "../../domain/time";
 import { logger } from "../../infrastructure/logging/logger";
 import { Actor, auditService } from "./auditService";
@@ -87,7 +87,7 @@ export const classService = {
 
   async saveTeacher(actor: Actor, id: string | null, input: { name: string; phone?: string | null; active?: boolean }) {
     const phone = input.phone ? normalizePhone(input.phone) : null;
-    if (phone && phone.length < 10) throw new AppError("Telefone inválido. Use DDD + número.");
+    if (phone && !isValidPhone(phone)) throw new AppError(PHONE_ERROR);
     if (id) {
       const t = await prisma.teacher.findFirst({ where: { id, quadraId: actor.quadraId } });
       if (!t) throw new NotFoundError("Professor não encontrado");
@@ -263,7 +263,8 @@ export const classService = {
           const name = input.customerName?.trim();
           if (!name || name.length < 2) throw new AppError("Informe o nome do aluno");
           const phone = normalizePhone(input.customerPhone);
-          if (phone.length < 10) throw new AppError("Informe o celular do aluno com DDD");
+          if (!phone) throw new AppError("Informe o celular do aluno com DDD");
+          if (!isValidPhone(phone)) throw new AppError(PHONE_ERROR);
           const linked = await customerService.linkByPhone(tx, actor.quadraId, name, phone);
           if (!linked) throw new AppError("Informe o celular do aluno com DDD");
           customerId = linked;

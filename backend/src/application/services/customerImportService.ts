@@ -1,6 +1,6 @@
 import { prisma } from "../../config/database";
 import { AppError } from "../../domain/errors";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 
 export const IMPORT_LIMIT = 2000;
@@ -43,7 +43,7 @@ export const customerImportService = {
       const entry = { line, name, phone };
       if (name.length < 2) return report.push({ ...entry, status: "invalido", reason: "Sem nome" });
       if (name.length > 120) return report.push({ ...entry, status: "invalido", reason: "Nome muito longo" });
-      if (phone && (phone.length < 10 || phone.length > 13)) return report.push({ ...entry, status: "invalido", reason: "Celular inválido" });
+      if (phone && !isValidPhone(phone)) return report.push({ ...entry, status: "invalido", reason: "Celular inválido" });
       if (email && !EMAIL.test(email)) return report.push({ ...entry, status: "invalido", reason: "E-mail inválido" });
       if (phone) {
         if (phones.has(phone)) return report.push({ ...entry, status: "existe", reason: "Celular já cadastrado" });
