@@ -105,6 +105,8 @@ export interface ArenaSettings {
   address: string | null;
   instagram: string | null;
   privacyEmail: string | null;
+  amenities: string[];
+  showEventsPublicly: boolean;
 }
 
 export interface MensalistaRow {
@@ -313,6 +315,8 @@ export interface Court {
   extraBlockPrice: string | null;
   mensalistaHourlyRate: string | null;
   sport: string | null;
+  description: string | null;
+  photoUrl: string | null;
   active: boolean;
   hours: CourtHours[];
   blocks: CourtBlock[];
@@ -337,11 +341,67 @@ export interface Availability {
 export interface PublicCourt {
   id: string;
   name: string;
+  sport: string | null;
+  description: string | null;
+  photoUrl: string | null;
   hourlyRate: string;
   slotMinutes: number;
   extraBlockMinutes: number;
   extraBlockPrice: string | null;
   mensalistaHourlyRate: string | null;
+}
+
+export interface OpeningHours {
+  weekday: number;
+  closed: boolean;
+  openTime?: string;
+  closeTime?: string;
+}
+
+export interface PublicClass {
+  id: string;
+  name: string;
+  weekdays: number[];
+  startTime: string;
+  endTime: string;
+  capacity: number;
+  spotsLeft: number;
+  monthlyPrice: string;
+  court: { name: string; sport: string | null };
+}
+
+export interface PublicTournament {
+  id: string;
+  name: string;
+  sport: string | null;
+  format: "MATA_MATA" | "PONTOS_CORRIDOS";
+  startDate: string;
+  entryFee: string | null;
+}
+
+export interface PublicEvents {
+  classes: PublicClass[];
+  tournaments: PublicTournament[];
+}
+
+export type DayLevel = "LIVRE" | "POUCAS" | "LOTADO" | "FECHADO";
+
+export interface DaySummary {
+  date: string;
+  free: number;
+  total: number;
+  level: DayLevel;
+}
+
+export interface GridCourt {
+  id: string;
+  name: string;
+  sport: string | null;
+  photoUrl: string | null;
+  hourlyRate: string;
+  slotMinutes: number;
+  open: boolean;
+  slots: AvailabilitySlot[];
 }
 
 export interface PublicCourtsResponse {

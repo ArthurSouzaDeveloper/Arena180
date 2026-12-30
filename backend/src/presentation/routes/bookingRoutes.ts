@@ -45,6 +45,28 @@ router.get(
   }),
 );
 
+const daysQuerySchema = z.object({
+  from: dateSchema,
+  days: z.coerce.number().int().min(1).max(21).default(14),
+  courtId: z.string().uuid().optional(),
+});
+
+router.get(
+  "/:quadraSlug/days",
+  asyncHandler(async (req, res) => {
+    const { from, days, courtId } = daysQuerySchema.parse(req.query);
+    res.json(await bookingService.daySummary(req.params.quadraSlug, from, days, courtId));
+  }),
+);
+
+router.get(
+  "/:quadraSlug/grid",
+  asyncHandler(async (req, res) => {
+    const date = dateSchema.parse(req.query.date);
+    res.json(await bookingService.dayGrid(req.params.quadraSlug, date));
+  }),
+);
+
 router.post(
   "/:quadraSlug/courts/:courtId",
   bookingCreateRateLimit,

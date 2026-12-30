@@ -12,6 +12,8 @@ import { SubscriptionCard } from "../components/Billing";
 import { errorMessage, formatPhone, initials, ROLE_LABELS } from "../lib/format";
 import { api, fileUrl } from "../lib/api";
 import { BRAND_PRESETS, brandTheme, isLightColor } from "../lib/brand";
+import { AMENITIES } from "../lib/amenities";
+import { ImageField } from "../components/ui/ImageField";
 import { ArenaSettings } from "../types";
 import { Checkbox, Input, Select } from "../components/ui/Field";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -229,6 +231,8 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
   const { toast } = useFeedback();
   const [settings, setSettings] = useState<ArenaSettings | null>(null);
   const [form, setForm] = useState({ brandColor: "", about: "", address: "", instagram: "", privacyEmail: "" });
+  const [amenities, setAmenities] = useState<string[]>([]);
+  const [showEvents, setShowEvents] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<"logo" | "capa" | null>(null);
 
@@ -241,6 +245,8 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
       instagram: data.instagram ? `@${data.instagram}` : "",
       privacyEmail: data.privacyEmail ?? "",
     });
+    setAmenities(data.amenities ?? []);
+    setShowEvents(data.showEventsPublicly ?? true);
   }
 
   useEffect(() => {
@@ -257,6 +263,8 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
         address: form.address,
         instagram: form.instagram,
         privacyEmail: form.privacyEmail,
+        amenities,
+        showEventsPublicly: showEvents,
       });
       fill(res.data);
       toast("Página pública atualizada");
@@ -364,6 +372,32 @@ function PublicPageSettings({ editable }: { editable: boolean }) {
               <Input label="Endereço" value={form.address} onChange={set("address")} disabled={!editable} maxLength={160} placeholder="Rua, número, bairro, cidade" />
               <Input label="Instagram" value={form.instagram} onChange={set("instagram")} disabled={!editable} placeholder="@suaarena" />
             </div>
+            <fieldset>
+              <legend className="mb-1.5 text-[13px] font-medium text-ink-soft">Estrutura da arena</legend>
+              <div className="flex flex-wrap gap-2">
+                {AMENITIES.map(({ key, label, icon: Icon }) => {
+                  const on = amenities.includes(key);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      disabled={!editable}
+                      aria-pressed={on}
+                      onClick={() => setAmenities((a) => (on ? a.filter((k) => k !== key) : [...a, key]))}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60 ${
+                        on ? "border-brand bg-brand-soft text-brand" : "border-line-strong bg-surface-raised text-ink-soft hover:border-ink-faint"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" /> {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <label className="flex cursor-pointer items-start gap-3 text-sm text-ink">
+              <input type="checkbox" checked={showEvents} disabled={!editable} onChange={(e) => setShowEvents(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand" />
+              <span>Exibir turmas em andamento e torneios com inscrições abertas na página pública</span>
+            </label>
             <div className="max-w-sm">
               <Input
                 label="E-mail para pedidos de privacidade"
@@ -403,62 +437,6 @@ function ColorSwatch({ color, active, onClick }: { color: string | null; active:
     >
       {active && <Check className="h-4 w-4 text-white" />}
     </button>
-  );
-}
-
-function ImageField({
-  label,
-  hint,
-  url,
-  square,
-  editable,
-  busy,
-  onPick,
-  onRemove,
-}: {
-  label: string;
-  hint: string;
-  url: string | null;
-  square?: boolean;
-  editable: boolean;
-  busy: boolean;
-  onPick: (file: File) => void;
-  onRemove: () => void;
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  return (
-    <div>
-      <p className="mb-1.5 text-[13px] font-medium text-ink-soft">{label}</p>
-      <div className="flex items-center gap-3">
-        <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-sunken ${square ? "h-16 w-16" : "h-16 w-28"}`}>
-          {url ? <img src={fileUrl(url)} alt="" className={`h-full w-full ${square ? "object-contain" : "object-cover"}`} /> : <ImagePlus className="h-5 w-5 text-ink-faint" />}
-        </div>
-        {editable && (
-          <div className="flex flex-col items-start gap-1">
-            <input
-              ref={input}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) onPick(file);
-                e.target.value = "";
-              }}
-            />
-            <Button size="sm" loading={busy} onClick={() => input.current?.click()}>
-              {url ? "Trocar" : "Enviar"}
-            </Button>
-            {url && (
-              <button type="button" onClick={onRemove} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-bad">
-                <Trash2 className="h-3 w-3" /> Tirar
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <p className="mt-1.5 text-xs text-ink-muted">{hint}</p>
-    </div>
   );
 }
 

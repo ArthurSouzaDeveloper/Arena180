@@ -17,6 +17,8 @@ const SETTINGS_SELECT = {
   address: true,
   instagram: true,
   privacyEmail: true,
+  amenities: true,
+  showEventsPublicly: true,
 } as const;
 
 export type ArenaUpdate = {
@@ -29,6 +31,8 @@ export type ArenaUpdate = {
   address?: string | null;
   instagram?: string | null;
   privacyEmail?: string | null;
+  amenities?: string[];
+  showEventsPublicly?: boolean;
 };
 
 /** Keeps only the handle: "@arena", "arena" and instagram.com/arena all become "arena". */
@@ -64,6 +68,8 @@ export const arenaService = {
           address: blankToNull(input.address),
           instagram: input.instagram === undefined ? undefined : input.instagram?.trim() ? instagramHandle(input.instagram) : null,
           privacyEmail: blankToNull(input.privacyEmail),
+          amenities: input.amenities ? [...new Set(input.amenities)] : undefined,
+          showEventsPublicly: input.showEventsPublicly,
         },
         select: SETTINGS_SELECT,
       });

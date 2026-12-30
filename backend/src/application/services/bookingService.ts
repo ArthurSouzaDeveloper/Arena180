@@ -2,7 +2,7 @@ import { onlineBookingPaused } from "../../domain/billing";
 import { BookingStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
-import { addMinutes, brazilTodayIso, overlaps, toBrazilDateTime } from "../../domain/time";
+import { addDaysIso, addMinutes, brazilTodayIso, overlaps, toBrazilDateTime, weekdayOfIso } from "../../domain/time";
 import { normalizePhone } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 import { customerService } from "./customerService";
@@ -110,6 +110,129 @@ function searchConditions(q: string): Prisma.BookingWhereInput[] {
 }
 
 
+type Slot = { startTime: string; endTime: string; available: boolean };
+type Span = { startTime: string | null; endTime: string | null };
+
+/** Splits a court's day into slots and marks the ones blocked, booked or already past. */
+function buildSlots(date: string, hours: { openTime: string; closeTime: string }, slotMinutes: number, blocks: Span[], bookings: Span[]): Slot[] {
+  const slots: Slot[] = [];
+  let cursor = hours.openTime;
+  while (cursor < hours.closeTime) {
+    const end = addMinutes(cursor, slotMinutes);
+    if (end > hours.closeTime || end <= cursor) break;
+    const blocked = blocks.some((b) => overlaps(cursor, end, b.startTime!, b.endTime!));
+    const booked = bookings.some((b) => overlaps(cursor, end, b.startTime!, b.endTime!));
+    slots.push({ startTime: cursor, endTime: end, available: !blocked && !booked && !hasStartTimePassed(date, cursor) });
+    cursor = end;
+  }
+  return slots;
+}
+
+/**
+ * Every active court's slots for each day from `from`, in a fixed number of
+ * queries whatever the number of courts and days. Closed days and full-day
+ * blocks come back with open: false.
+ */
+async function slotsByCourtAndDay(quadraId: string, from: string, days: number, courtId?: string) {
+  const courts = await prisma.court.findMany({
+    where: { quadraId, active: true, ...(courtId ? { id: courtId } : {}) },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, sport: true, photoUrl: true, hourlyRate: true, slotMinutes: true, hours: true },
+  });
+  const ids = courts.map((c) => c.id);
+  const to = addDaysIso(from, days - 1);
+  const range = { gte: new Date(from), lte: new Date(to) };
+  await prisma.booking.updateMany({
+    where: { courtId: { in: ids }, date: range, status: "PENDENTE_PAGAMENTO", holdExpiresAt: { lt: new Date() } },
+    data: { status: "CANCELADA" },
+  });
+  const [blocks, bookings] = await Promise.all([
+    prisma.courtBlock.findMany({ where: { courtId: { in: ids }, date: range } }),
+    prisma.booking.findMany({
+      where: { courtId: { in: ids }, date: range, status: { in: ACTIVE_BOOKING_STATUSES } },
+      select: { courtId: true, date: true, startTime: true, endTime: true },
+    }),
+  ]);
+  const key = (id: string, d: Date | string) => `${id}|${typeof d === "string" ? d : d.toISOString().slice(0, 10)}`;
+  const group = <T extends { courtId: string; date: Date }>(rows: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const r of rows) {
+      const k = key(r.courtId, r.date);
+      map.set(k, [...(map.get(k) ?? []), r]);
+    }
+    return map;
+  };
+  const blocksBy = group(blocks);
+  const bookingsBy = group(bookings);
+
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDaysIso(from, i);
+    const weekday = weekdayOfIso(date);
+    return {
+      date,
+      courts: courts.map((court) => {
+        const hours = court.hours.find((h) => h.weekday === weekday);
+        const dayBlocks = blocksBy.get(key(court.id, date)) ?? [];
+        const open = Boolean(hours && !hours.closed) && !dayBlocks.some((b) => b.startTime === null);
+        const slots = open ? buildSlots(date, hours!, court.slotMinutes, dayBlocks, bookingsBy.get(key(court.id, date)) ?? []) : [];
+        const { hours: _hours, ...info } = court;
+        return { ...info, open, slots };
+      }),
+    };
+  });
+}
+
+/** How full a day is, for the date strip: more than 40% of the slots free is "livre". */
+function occupancyLevel(open: boolean, free: number, total: number) {
+  if (!open || total === 0) return "FECHADO" as const;
+  if (free === 0) return "LOTADO" as const;
+  return free / total > 0.4 ? ("LIVRE" as const) : ("POUCAS" as const);
+}
+
+/** Opening hours shown on the public page: the earliest and latest time any court is open on each weekday. */
+function openingHours(courts: { hours: { weekday: number; openTime: string; closeTime: string; closed: boolean }[] }[]) {
+  return Array.from({ length: 7 }, (_, weekday) => {
+    const open = courts.flatMap((c) => c.hours.filter((h) => h.weekday === weekday && !h.closed));
+    if (open.length === 0) return { weekday, closed: true };
+    return {
+      weekday,
+      closed: false,
+      openTime: open.map((h) => h.openTime).sort()[0],
+      closeTime: open.map((h) => h.closeTime).sort().reverse()[0],
+    };
+  });
+}
+
+/** Classes still running and tournaments taking sign-ups, without anyone's personal data. */
+async function publicEvents(quadraId: string) {
+  const [groups, tournaments] = await Promise.all([
+    prisma.classGroup.findMany({
+      where: { quadraId, endedAt: null },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        weekdays: true,
+        startTime: true,
+        endTime: true,
+        capacity: true,
+        monthlyPrice: true,
+        court: { select: { name: true, sport: true } },
+        _count: { select: { enrollments: { where: { endedAt: null } } } },
+      },
+    }),
+    prisma.tournament.findMany({
+      where: { quadraId, status: "INSCRICOES", startDate: { gte: new Date(brazilTodayIso()) } },
+      orderBy: { startDate: "asc" },
+      select: { id: true, name: true, sport: true, format: true, startDate: true, entryFee: true },
+    }),
+  ]);
+  return {
+    classes: groups.map(({ _count, ...g }) => ({ ...g, spotsLeft: Math.max(0, g.capacity - _count.enrollments) })),
+    tournaments,
+  };
+}
+
 interface InsertBookingParams {
   quadraId: string;
   courtId: string;
@@ -194,11 +317,14 @@ export const bookingService = {
         id: true,
         name: true,
         sport: true,
+        description: true,
+        photoUrl: true,
         hourlyRate: true,
         slotMinutes: true,
         extraBlockMinutes: true,
         extraBlockPrice: true,
         mensalistaHourlyRate: true,
+        hours: { select: { weekday: true, openTime: true, closeTime: true, closed: true } },
       },
     });
     return {
@@ -213,8 +339,31 @@ export const bookingService = {
         address: quadra.address,
         instagram: quadra.instagram,
       },
-      courts,
+      amenities: quadra.amenities,
+      openingHours: openingHours(courts),
+      events: quadra.showEventsPublicly ? await publicEvents(quadra.id) : { classes: [], tournaments: [] },
+      courts: courts.map(({ hours: _hours, ...c }) => c),
     };
+  },
+
+  /** How full each of the next days is, across all courts or one, for the date strip. */
+  async daySummary(quadraSlug: string, from: string, days: number, courtId?: string) {
+    const quadra = await findQuadraBySlug(quadraSlug);
+    if (courtId) await findActiveCourt(quadra.id, courtId);
+    const byDay = await slotsByCourtAndDay(quadra.id, from, days, courtId);
+    return byDay.map(({ date, courts }) => {
+      const slots = courts.flatMap((c) => c.slots);
+      const free = slots.filter((s) => s.available).length;
+      const open = courts.some((c) => c.open);
+      return { date, free, total: slots.length, level: occupancyLevel(open, free, slots.length) };
+    });
+  },
+
+  /** Every court's slots on one day, for the grid view. */
+  async dayGrid(quadraSlug: string, date: string) {
+    const quadra = await findQuadraBySlug(quadraSlug);
+    const [day] = await slotsByCourtAndDay(quadra.id, date, 1);
+    return day;
   },
 
   /** What the privacy notice on the public page needs to name. */
@@ -251,19 +400,7 @@ export const bookingService = {
       prisma.courtBlock.findMany({ where: { courtId, date: dateValue, startTime: { not: null } } }),
       prisma.booking.findMany({ where: { courtId, date: dateValue, status: { in: ACTIVE_BOOKING_STATUSES } } }),
     ]);
-
-    const slots: { startTime: string; endTime: string; available: boolean }[] = [];
-    let cursor = hours.openTime;
-    while (cursor < hours.closeTime) {
-      const end = addMinutes(cursor, court.slotMinutes);
-      if (end > hours.closeTime) break;
-
-      const blocked = partialBlocks.some((b) => overlaps(cursor, end, b.startTime!, b.endTime!));
-      const booked = bookings.some((b) => overlaps(cursor, end, b.startTime, b.endTime));
-      const passed = hasStartTimePassed(date, cursor);
-      slots.push({ startTime: cursor, endTime: end, available: !blocked && !booked && !passed });
-      cursor = end;
-    }
+    const slots = buildSlots(date, hours, court.slotMinutes, partialBlocks, bookings);
 
     return {
       open: true,

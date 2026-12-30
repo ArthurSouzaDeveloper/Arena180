@@ -47,6 +47,10 @@ model Quadra {
   instagram    String?
   /// E-mail the arena answers LGPD requests on (shown on the privacy notice).
   privacyEmail String? @map("privacy_email")
+  /// Facilities shown on the public page, as keys from a fixed list (see domain/amenities.ts).
+  amenities    String[] @default([])
+  /// Active classes and tournaments open for sign-up appear on the public page.
+  showEventsPublicly Boolean @default(true) @map("show_events_publicly")
 
   /// Arena180's own charge to the arena (SaaS). Zero means the arena is not
   /// billed, which is the case of every arena created before billing existed.
@@ -176,6 +180,9 @@ model Court {
   mensalistaHourlyRate Decimal?  @map("mensalista_hourly_rate") @db.Decimal(10, 2)
   /// Modalidade: "Futebol society", "Beach tennis", etc. Free text, picked from a list in the panel.
   sport                String?
+  /// Short line under the name on the public page, such as "Areia · iluminada".
+  description          String?
+  photoUrl             String?   @map("photo_url")
   active               Boolean   @default(true)
   archivedAt           DateTime? @map("archived_at")
   createdAt            DateTime  @default(now())

@@ -7,6 +7,7 @@ import { actorFrom } from "../../application/services/auditService";
 import { asyncHandler } from "../middlewares/errorHandler";
 import { saveValidatedImage, upload } from "../../config/upload";
 import { AppError } from "../../domain/errors";
+import { AMENITIES } from "../../domain/amenities";
 import { authMiddleware, requirePermission, staffMiddleware } from "../middlewares/auth";
 
 const router = Router();
@@ -51,6 +52,8 @@ router.put(
         address: z.string().max(160).nullable().optional(),
         instagram: z.string().max(80).nullable().optional(),
         privacyEmail: z.union([z.string().trim().email("E-mail inválido"), z.literal("")]).nullable().optional(),
+        amenities: z.array(z.enum(AMENITIES)).max(AMENITIES.length).optional(),
+        showEventsPublicly: z.boolean().optional(),
       })
       .parse(req.body);
     res.json(await arenaService.update(actorFrom(req), data));

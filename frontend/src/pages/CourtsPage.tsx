@@ -13,6 +13,7 @@ import { Skeleton, SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Alert } from "../components/ui/Alert";
 import { useFeedback } from "../context/FeedbackContext";
+import { ImageField } from "../components/ui/ImageField";
 
 export const SPORTS = ["Futebol society", "Futsal", "Beach tennis", "Vôlei de praia", "Futevôlei", "Padel", "Tênis", "Vôlei", "Basquete", "Poliesportiva"];
 
@@ -24,9 +25,10 @@ interface CourtForm {
   extraBlockPrice: string;
   mensalistaHourlyRate: string;
   sport: string;
+  description: string;
 }
 
-const EMPTY_FORM: CourtForm = { sport: "", name: "", hourlyRate: "", slotMinutes: "60", extraBlockMinutes: "", extraBlockPrice: "", mensalistaHourlyRate: "" };
+const EMPTY_FORM: CourtForm = { description: "", sport: "", name: "", hourlyRate: "", slotMinutes: "60", extraBlockMinutes: "", extraBlockPrice: "", mensalistaHourlyRate: "" };
 
 function formFromCourt(court: Court): CourtForm {
   return {
@@ -37,6 +39,7 @@ function formFromCourt(court: Court): CourtForm {
     extraBlockPrice: court.extraBlockPrice ? String(Number(court.extraBlockPrice)) : "",
     mensalistaHourlyRate: court.mensalistaHourlyRate ? String(Number(court.mensalistaHourlyRate)) : "",
     sport: court.sport ?? "",
+    description: court.description ?? "",
   };
 }
 
@@ -49,6 +52,7 @@ function payloadFromForm(form: CourtForm) {
     extraBlockPrice: form.extraBlockPrice ? Number(form.extraBlockPrice) : undefined,
     mensalistaHourlyRate: form.mensalistaHourlyRate ? Number(form.mensalistaHourlyRate) : null,
     sport: form.sport || null,
+    description: form.description.trim() || null,
   };
 }
 
@@ -67,6 +71,15 @@ function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: Co
         ))}
         {custom && <option value={form.sport}>{form.sport}</option>}
       </Select>
+      <Input
+        label="Descrição curta"
+        value={form.description}
+        onChange={set("description")}
+        maxLength={60}
+        placeholder="Ex.: Areia · coberta · iluminada"
+        hint="Exibida abaixo do nome na página de agendamento."
+        className="sm:col-span-2"
+      />
       <Input label="Preço por horário (R$)" required type="number" min="0.01" step="0.01" inputMode="decimal" value={form.hourlyRate} onChange={set("hourlyRate")} hint="Valor cobrado por cada horário reservado." />
       <Input label="Duração do horário (min)" required type="number" min="5" max="480" value={form.slotMinutes} onChange={set("slotMinutes")} hint="Ex.: 60 = 1 hora, 90 = 1h30." />
       <Input label="Tempo extra opcional (min)" type="number" min="0" value={form.extraBlockMinutes} onChange={set("extraBlockMinutes")} hint="Tempo adicional opcional para o cliente. Deixe em branco para não oferecer." />
@@ -151,6 +164,7 @@ function ConfigTab({ court, onChanged, onDeleted }: { court: Court; onChanged: (
   const { toast, confirm } = useFeedback();
   const [form, setForm] = useState(formFromCourt(court));
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => setForm(formFromCourt(court)), [court]);
 
@@ -195,8 +209,41 @@ function ConfigTab({ court, onChanged, onDeleted }: { court: Court; onChanged: (
     }
   }
 
+  async function uploadPhoto(file: File) {
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("image", file);
+      await api.post(`/courts/${court.id}/foto`, body);
+      toast("Foto da quadra atualizada");
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível enviar a imagem."), { tone: "error" });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function removePhoto() {
+    try {
+      await api.delete(`/courts/${court.id}/foto`);
+      onChanged();
+    } catch (err) {
+      toast(errorMessage(err, "Não foi possível tirar a imagem."), { tone: "error" });
+    }
+  }
+
   return (
     <form onSubmit={save} className="space-y-5">
+      <ImageField
+        label="Foto da quadra"
+        hint="Exibida no card da quadra na página de agendamento. Use uma foto horizontal."
+        url={court.photoUrl}
+        editable
+        busy={uploading}
+        onPick={uploadPhoto}
+        onRemove={removePhoto}
+      />
       <CourtFormFields form={form} onChange={setForm} />
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <div className="flex flex-wrap gap-2">
