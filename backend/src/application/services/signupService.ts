@@ -5,7 +5,7 @@ import { prisma } from "../../config/database";
 import { env } from "../../config/env";
 import { AppError } from "../../domain/errors";
 import { slugify, TRIAL_DAYS } from "../../domain/billing";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 import { addDaysIso, brazilTodayIso } from "../../domain/time";
 
 /** Paths the app already uses, so no arena can take them as its slug. */
@@ -38,7 +38,7 @@ export const signupService = {
   async signup(input: SignupInput) {
     const email = input.email.trim().toLowerCase();
     const phone = normalizePhone(input.phone);
-    if (phone.length < 10) throw new AppError("Celular inválido. Use DDD + número.");
+    if (!isValidPhone(phone)) throw new AppError(PHONE_ERROR);
     if (await prisma.user.findUnique({ where: { email } })) {
       throw new AppError("Já existe uma conta com esse e-mail. Entre pela tela de login.");
     }

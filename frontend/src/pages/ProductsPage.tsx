@@ -12,6 +12,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { Modal } from "../components/ui/Modal";
 import { Badge } from "../components/ui/Badge";
 import { useFeedback } from "../context/FeedbackContext";
+import { IntegerInput, MoneyInput } from "../components/ui/NumberFields";
 
 const apiBaseUrl = (import.meta.env.VITE_API_URL ?? "http://localhost:4000/api").replace(/\/api\/?$/, "");
 const CATEGORIES = ["Bebidas", "Cervejas", "Lanches", "Doces", "Acessórios", "Aluguel de material"];
@@ -103,19 +104,17 @@ function StockModal({ product, onClose, onChanged }: { product: Product | null; 
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input
+          <IntegerInput
             label={type === "AJUSTE" ? (tracked ? "Quantidade contada" : "Quantidade em estoque hoje") : "Quantidade"}
-            type="number"
-            min="0"
-            step="1"
-            inputMode="numeric"
+            min={0}
+            max={100000}
             value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
+            onValueChange={setQuantity}
             required
             hint={type === "AJUSTE" ? "O sistema registra a diferença." : undefined}
           />
           {type === "ENTRADA" ? (
-            <Input label="Custo por unidade (R$)" type="number" min="0" step="0.01" inputMode="decimal" value={unitCost} onChange={(e) => setUnitCost(e.target.value)} hint="Opcional. Permite acompanhar a margem." />
+            <MoneyInput label="Custo por unidade (R$)" min={0} value={unitCost} onValueChange={setUnitCost} hint="Opcional. Permite acompanhar a margem." />
           ) : (
             <Input label="Motivo" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={type === "PERDA" ? "Venceu, quebrou..." : "Contagem do mês"} />
           )}
@@ -231,7 +230,7 @@ export function ProductsPage() {
         <CardHeader title="Novo produto" />
         <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-start">
           <Input ref={nameRef} label="Nome" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Água 500 ml" />
-          <Input label="Preço de venda (R$)" required type="number" min="0" step="0.01" inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+          <MoneyInput label="Preço de venda (R$)" required min={0.01} value={form.price} onValueChange={(price) => setForm({ ...form, price })} />
           <div>
             <Input label="Categoria" list="product-categories" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} placeholder="Bebidas" />
             <datalist id="product-categories">
@@ -258,8 +257,8 @@ export function ProductsPage() {
           </div>
           {form.track && (
             <>
-              <Input label="Quantidade hoje" type="number" min="0" step="1" inputMode="numeric" value={form.initialStock} onChange={(e) => setForm({ ...form, initialStock: e.target.value })} placeholder="0" />
-              <Input label="Avisar quando chegar a" type="number" min="0" step="1" inputMode="numeric" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} placeholder="Ex.: 6" />
+              <IntegerInput label="Quantidade hoje" min={0} max={100000} value={form.initialStock} onValueChange={(initialStock) => setForm({ ...form, initialStock })} placeholder="0" />
+              <IntegerInput label="Avisar quando chegar a" min={0} max={100000} value={form.minStock} onValueChange={(minStock) => setForm({ ...form, minStock })} placeholder="Ex.: 6" />
             </>
           )}
           <div className="flex items-end lg:pt-7">

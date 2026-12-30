@@ -11,6 +11,7 @@ import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { Input, Select } from "./ui/Field";
 import { Badge, bookingStatusBadge } from "./ui/Badge";
+import { MoneyInput, PhoneInput } from "./ui/NumberFields";
 
 type Booking = Omit<ReservationRow, "court">;
 
@@ -92,12 +93,10 @@ export function CustomerPicker({
           </ul>
         )}
       </div>
-      <Input
+      <PhoneInput
         label="Telefone (WhatsApp)"
-        inputMode="tel"
-        placeholder="(11) 98888-7777"
         value={value.phone}
-        onChange={(e) => onChange({ ...value, phone: e.target.value })}
+        onValueChange={(phone) => onChange({ ...value, phone })}
         required={phoneRequired}
         hint={phoneRequired ? "Obrigatório para mensalista: é por ele que o cliente acha os jogos dele." : "Opcional, mas ajuda a achar o cliente depois."}
       />
@@ -205,14 +204,11 @@ export function QuickBookingModal({
             ))}
           </Select>
           {canSetPrice ? (
-            <Input
+            <MoneyInput
               label="Valor (R$)"
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
+              min={0}
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onValueChange={setPrice}
               hint="Preenchido com o valor da quadra. Altere em caso de valor negociado."
             />
           ) : (

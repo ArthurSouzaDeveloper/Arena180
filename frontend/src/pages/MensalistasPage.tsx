@@ -15,6 +15,8 @@ import { Badge } from "../components/ui/Badge";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { CustomerPicker } from "../components/BookingModals";
+import { MoneyInput } from "../components/ui/NumberFields";
+import { moneyFromApi } from "../lib/masks";
 
 const METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO", "OUTRO"];
 
@@ -306,14 +308,12 @@ function NewMensalistaModal({ courts, onClose, onCreated }: { courts: Court[]; o
           </Select>
           <Input label="Começa em" type="date" min={todayIso()} value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
           {can("courts.manage") && (
-            <Input
+            <MoneyInput
               label="Valor por jogo (R$)"
-              type="number"
               min={0}
-              step="0.01"
-              placeholder={defaultPrice ? String(defaultPrice) : ""}
+              placeholder={defaultPrice ? moneyFromApi(defaultPrice) : ""}
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
+              onValueChange={setPrice}
               hint={`Se em branco, será aplicado o valor de mensalista da quadra (${formatMoney(defaultPrice)}).`}
             />
           )}
@@ -423,7 +423,7 @@ function PriceModal({ row, onClose, onDone }: { row: MensalistaRow; onClose: () 
   return (
     <Modal open onClose={onClose} size="sm" title="Alterar valor por jogo" description={`${row.customerName} · ${row.courtName}`}>
       <form onSubmit={submit} className="space-y-4">
-        <Input label="Novo valor (R$)" type="number" min={0} step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} required autoFocus />
+        <MoneyInput label="Novo valor (R$)" min={0} value={price} onValueChange={setPrice} required autoFocus />
         <p className="text-sm text-ink-muted">Aplica-se aos jogos a partir de hoje. Jogos com pagamento registrado mantêm o valor anterior.</p>
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">

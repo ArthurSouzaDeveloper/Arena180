@@ -19,22 +19,22 @@ const bookings = requirePermission("bookings.manage");
 
 const createSchema = z.object({
   name: z.string().min(1),
-  hourlyRate: z.coerce.number().positive(),
+  hourlyRate: z.coerce.number().positive().max(100000),
   slotMinutes: z.coerce.number().int().min(5).max(480).optional(),
-  extraBlockMinutes: z.coerce.number().int().min(0).optional(),
-  extraBlockPrice: z.coerce.number().min(0).optional(),
-  mensalistaHourlyRate: z.coerce.number().positive().optional(),
-  sport: z.string().trim().max(40).optional(),
-  description: z.string().trim().max(60, "Descrição muito longa (até 60 caracteres)").optional(),
+  extraBlockMinutes: z.coerce.number().int().min(0).max(480).optional(),
+  extraBlockPrice: z.coerce.number().min(0).max(100000).optional(),
+  mensalistaHourlyRate: z.coerce.number().positive().max(100000).nullable().optional(),
+  sport: z.string().trim().max(40).nullable().optional(),
+  description: z.string().trim().max(60, "Descrição muito longa (até 60 caracteres)").nullable().optional(),
 });
 
 const updateSchema = z.object({
   name: z.string().min(1).optional(),
-  hourlyRate: z.coerce.number().positive().optional(),
+  hourlyRate: z.coerce.number().positive().max(100000).optional(),
   slotMinutes: z.coerce.number().int().min(5).max(480).optional(),
-  extraBlockMinutes: z.coerce.number().int().min(0).optional(),
-  extraBlockPrice: z.coerce.number().min(0).optional(),
-  mensalistaHourlyRate: z.coerce.number().positive().nullable().optional(),
+  extraBlockMinutes: z.coerce.number().int().min(0).max(480).optional(),
+  extraBlockPrice: z.coerce.number().min(0).max(100000).optional(),
+  mensalistaHourlyRate: z.coerce.number().positive().max(100000).nullable().optional(),
   sport: z.string().trim().max(40).nullable().optional(),
   description: z.string().trim().max(60, "Descrição muito longa (até 60 caracteres)").nullable().optional(),
   active: z.boolean().optional(),

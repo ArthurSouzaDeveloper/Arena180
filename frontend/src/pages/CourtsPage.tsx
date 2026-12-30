@@ -14,6 +14,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { Alert } from "../components/ui/Alert";
 import { useFeedback } from "../context/FeedbackContext";
 import { ImageField } from "../components/ui/ImageField";
+import { IntegerInput, MoneyInput } from "../components/ui/NumberFields";
 
 export const SPORTS = ["Futebol society", "Futsal", "Beach tennis", "Vôlei de praia", "Futevôlei", "Padel", "Tênis", "Vôlei", "Basquete", "Poliesportiva"];
 
@@ -80,18 +81,15 @@ function CourtFormFields({ form, onChange }: { form: CourtForm; onChange: (f: Co
         hint="Exibida abaixo do nome na página de agendamento."
         className="sm:col-span-2"
       />
-      <Input label="Preço por horário (R$)" required type="number" min="0.01" step="0.01" inputMode="decimal" value={form.hourlyRate} onChange={set("hourlyRate")} hint="Valor cobrado por cada horário reservado." />
-      <Input label="Duração do horário (min)" required type="number" min="5" max="480" value={form.slotMinutes} onChange={set("slotMinutes")} hint="Ex.: 60 = 1 hora, 90 = 1h30." />
-      <Input label="Tempo extra opcional (min)" type="number" min="0" value={form.extraBlockMinutes} onChange={set("extraBlockMinutes")} hint="Tempo adicional opcional para o cliente. Deixe em branco para não oferecer." />
-      <Input label="Preço do tempo extra (R$)" type="number" min="0" step="0.01" inputMode="decimal" value={form.extraBlockPrice} onChange={set("extraBlockPrice")} />
-      <Input
+      <MoneyInput label="Preço por horário (R$)" required min={0.01} value={form.hourlyRate} onValueChange={(v) => onChange({ ...form, hourlyRate: v })} hint="Valor cobrado por cada horário reservado." />
+      <IntegerInput label="Duração do horário (min)" required min={5} max={480} value={form.slotMinutes} onValueChange={(v) => onChange({ ...form, slotMinutes: v })} hint="Ex.: 60 = 1 hora, 90 = 1h30." />
+      <IntegerInput label="Tempo extra opcional (min)" min={0} max={480} value={form.extraBlockMinutes} onValueChange={(v) => onChange({ ...form, extraBlockMinutes: v })} hint="Tempo adicional opcional para o cliente. Deixe em branco para não oferecer." />
+      <MoneyInput label="Preço do tempo extra (R$)" min={0} value={form.extraBlockPrice} onValueChange={(v) => onChange({ ...form, extraBlockPrice: v })} />
+      <MoneyInput
         label="Valor por jogo do mensalista (R$)"
-        type="number"
-        min="0"
-        step="0.01"
-        inputMode="decimal"
+        min={0.01}
         value={form.mensalistaHourlyRate}
-        onChange={set("mensalistaHourlyRate")}
+        onValueChange={(v) => onChange({ ...form, mensalistaHourlyRate: v })}
         hint="Deixe em branco caso a quadra não aceite mensalistas."
         className="sm:col-span-2"
       />

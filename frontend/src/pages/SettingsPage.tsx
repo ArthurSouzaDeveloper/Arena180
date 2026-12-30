@@ -17,6 +17,7 @@ import { ImageField } from "../components/ui/ImageField";
 import { ArenaSettings } from "../types";
 import { Checkbox, Input, Select } from "../components/ui/Field";
 import { Skeleton } from "../components/ui/Skeleton";
+import { PhoneInput } from "../components/ui/NumberFields";
 
 export function SettingsPage() {
   const { quadra, user, can } = useAuth();
@@ -170,12 +171,10 @@ function ArenaRules({ editable }: { editable: boolean }) {
       ) : (
         <form onSubmit={save} className="space-y-5">
           <div className="max-w-sm">
-            <Input
+            <PhoneInput
               label="WhatsApp ou telefone da arena"
-              type="tel"
-              placeholder="(11) 99999-9999"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onValueChange={setPhone}
               disabled={!editable}
               hint="Exibido ao cliente para contato com a arena."
             />

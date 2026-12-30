@@ -12,6 +12,7 @@ import { Modal } from "../components/ui/Modal";
 import { Badge } from "../components/ui/Badge";
 import { Skeleton, SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
+import { MoneyInput } from "../components/ui/NumberFields";
 
 const METHODS: PaymentMethod[] = ["PIX", "DINHEIRO", "CARTAO_DEBITO", "CARTAO_CREDITO", "OUTRO"];
 
@@ -143,14 +144,12 @@ function CashBar({ cash, onChanged }: { cash: CashState | null | undefined; onCh
                 ))}
             </dl>
           )}
-          <Input
+          <MoneyInput
             label={modal === "fechar" ? "Dinheiro contado (R$)" : modal === "abrir" ? "Troco (R$)" : "Valor (R$)"}
-            type="number"
-            min="0"
-            step="0.01"
-            inputMode="decimal"
+            min={modal === "SANGRIA" || modal === "SUPRIMENTO" ? 0.01 : 0}
+            max={1000000}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onValueChange={setAmount}
             required={modal !== "abrir"}
             autoFocus
           />
@@ -380,7 +379,7 @@ function TabPanel({ tab, products, onChanged, onClosed }: { tab: Tab; products: 
                 ))}
               </div>
               <div className="flex gap-2">
-                <Input aria-label="Valor" type="number" min="0.01" step="0.01" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} required className="flex-1" />
+                <MoneyInput aria-label="Valor" min={0.01} value={amount} onValueChange={setAmount} required className="flex-1" />
                 <Button type="submit" variant="primary" loading={busy}>
                   Receber
                 </Button>
@@ -398,7 +397,7 @@ function TabPanel({ tab, products, onChanged, onClosed }: { tab: Tab; products: 
       <Modal open={custom} onClose={() => setCustom(false)} size="sm" title="Item avulso" description="Item não cadastrado, como aluguel de bola ou colete.">
         <form onSubmit={addCustom} className="space-y-4">
           <Input label="Descrição" value={customItem.name} onChange={(e) => setCustomItem({ ...customItem, name: e.target.value })} required />
-          <Input label="Preço (R$)" type="number" min="0.01" step="0.01" inputMode="decimal" value={customItem.unitPrice} onChange={(e) => setCustomItem({ ...customItem, unitPrice: e.target.value })} required />
+          <MoneyInput label="Preço (R$)" min={0.01} value={customItem.unitPrice} onValueChange={(unitPrice) => setCustomItem({ ...customItem, unitPrice })} required />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setCustom(false)}>
               Cancelar

@@ -1,6 +1,6 @@
 import { prisma } from "../../config/database";
 import { AppError } from "../../domain/errors";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 import { Actor, auditService } from "./auditService";
 
 const SETTINGS_SELECT = {
@@ -53,7 +53,7 @@ export const arenaService = {
     let contactPhone: string | null | undefined = undefined;
     if (input.contactPhone !== undefined) {
       contactPhone = input.contactPhone ? normalizePhone(input.contactPhone) : null;
-      if (contactPhone && contactPhone.length < 10) throw new AppError("Telefone inválido. Use DDD + número.");
+      if (contactPhone && !isValidPhone(contactPhone)) throw new AppError(PHONE_ERROR);
     }
     return prisma.$transaction(async (tx) => {
       const updated = await tx.quadra.update({

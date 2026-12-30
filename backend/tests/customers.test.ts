@@ -31,6 +31,15 @@ describe("clientes", () => {
     expect(res.status).toBe(404);
   });
 
+  it("recusa telefone fora do padrão brasileiro", async () => {
+    const { auth } = await createArena();
+    for (const phone of ["119555544441234", "(20) 95555-4444", "11 85555-4444", "1195555"]) {
+      const res = await request(app).post("/api/clientes").set(auth).send({ name: "Fulano", phone });
+      expect(res.status, phone).toBe(400);
+    }
+    expect((await request(app).post("/api/clientes").set(auth).send({ name: "Fixo", phone: "(11) 3333-4444" })).status).toBe(201);
+  });
+
   it("busca por nome ou telefone e recusa telefone repetido", async () => {
     const { auth } = await createArena();
     expect((await request(app).post("/api/clientes").set(auth).send({ name: "Júlia Lima", phone: "11 95555-4444" })).status).toBe(201);

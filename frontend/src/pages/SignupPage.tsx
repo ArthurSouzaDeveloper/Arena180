@@ -9,6 +9,7 @@ import { Button } from "../components/ui/Button";
 import { Alert } from "../components/ui/Alert";
 import { FullPageLoader } from "../components/FullPageLoader";
 import { Logo } from "../components/Logo";
+import { PhoneInput } from "../components/ui/NumberFields";
 
 interface SignupInfo {
   open: boolean;
@@ -96,7 +97,7 @@ export function SignupPage() {
             <Input label="Nome da arena" required maxLength={80} value={form.arenaName} onChange={set("arenaName")} placeholder="Ex.: Arena Beira-Rio" />
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="Seu nome" required autoComplete="name" value={form.ownerName} onChange={set("ownerName")} />
-              <Input label="Celular com DDD" required type="tel" autoComplete="tel" value={form.phone} onChange={set("phone")} placeholder="(11) 99999-9999" />
+              <PhoneInput label="Celular com DDD" required value={form.phone} onValueChange={(phone) => setForm({ ...form, phone })} />
             </div>
             <Input label="E-mail" required type="email" autoComplete="email" value={form.email} onChange={set("email")} hint="Utilizado para acessar o sistema." />
             <Input label="Senha" required type="password" autoComplete="new-password" minLength={10} value={form.password} onChange={set("password")} hint="Mínimo de 10 caracteres." />

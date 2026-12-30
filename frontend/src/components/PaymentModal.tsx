@@ -10,6 +10,7 @@ import { Button } from "./ui/Button";
 import { Input } from "./ui/Field";
 import { Badge } from "./ui/Badge";
 import { SkeletonRows } from "./ui/Skeleton";
+import { MoneyInput } from "./ui/NumberFields";
 
 const METHODS: { value: PaymentMethod; icon: typeof Banknote }[] = [
   { value: "PIX", icon: QrCode },
@@ -167,15 +168,12 @@ export function PaymentModal({
                   ))}
                 </div>
               </div>
-              <Input
+              <MoneyInput
                 label="Valor recebido (R$)"
-                type="number"
-                min="0.01"
-                step="0.01"
-                max={data.remaining}
-                inputMode="decimal"
+                min={0.01}
+                max={Number(data.remaining)}
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onValueChange={setAmount}
                 required
                 hint="É possível registrar um pagamento parcial e o restante posteriormente."
               />

@@ -11,6 +11,7 @@ import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Skeleton } from "../components/ui/Skeleton";
 import { useFeedback } from "../context/FeedbackContext";
+import { IntegerInput, MoneyInput } from "../components/ui/NumberFields";
 
 export function NewRachaPage() {
   const navigate = useNavigate();
@@ -66,8 +67,8 @@ export function NewRachaPage() {
           <Card>
             <CardHeader title="Jogo" />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Valor da quadra (R$)" required type="number" min="0" step="0.01" inputMode="decimal" value={courtValue} onChange={(e) => setCourtValue(e.target.value)} />
-              <Input label="Número de jogadores" required type="number" min="1" step="1" inputMode="numeric" value={playersCount} onChange={(e) => setPlayersCount(e.target.value)} />
+              <MoneyInput label="Valor da quadra (R$)" required min={0} value={courtValue} onValueChange={setCourtValue} />
+              <IntegerInput label="Número de jogadores" required min={1} max={200} value={playersCount} onValueChange={setPlayersCount} />
             </div>
           </Card>
 

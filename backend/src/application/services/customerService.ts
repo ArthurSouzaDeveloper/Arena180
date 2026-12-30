@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/database";
 import { AppError, ConflictError, NotFoundError } from "../../domain/errors";
-import { normalizePhone } from "../../domain/phone";
+import { normalizePhone, isValidPhone, PHONE_ERROR } from "../../domain/phone";
 import { brazilTodayIso } from "../../domain/time";
 import { noShowService } from "./noShowService";
 import { Actor, auditService } from "./auditService";
@@ -19,8 +19,8 @@ interface CustomerInput {
 
 function cleanInput(input: CustomerInput) {
   const phone = input.phone ? normalizePhone(input.phone) : null;
-  if (input.phone && (!phone || phone.length < 8)) {
-    throw new AppError("Telefone inválido");
+  if (input.phone && (!phone || !isValidPhone(phone))) {
+    throw new AppError(PHONE_ERROR);
   }
   return {
     name: input.name.trim(),

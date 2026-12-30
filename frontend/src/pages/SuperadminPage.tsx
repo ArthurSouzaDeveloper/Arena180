@@ -16,6 +16,7 @@ import { Alert } from "../components/ui/Alert";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { LogoMark } from "../components/Logo";
+import { IntegerInput, MoneyInput } from "../components/ui/NumberFields";
 
 function slugify(value: string) {
   return value
@@ -257,7 +258,7 @@ function BillingModal({ arena, onClose, onChanged }: { arena: Arena; onClose: ()
       <div className="space-y-5 text-sm">
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-40">
-            <Input label="Mensalidade (R$)" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} hint="Informe 0 para isentar." />
+            <MoneyInput label="Mensalidade (R$)" min={0} value={fee} onValueChange={setFee} hint="Informe 0 para isentar." />
           </div>
           <Button loading={busy === "fee"} onClick={saveFee} className="mb-6">
             Salvar valor
@@ -270,8 +271,8 @@ function BillingModal({ arena, onClose, onChanged }: { arena: Arena; onClose: ()
           )}
         </div>
         <form onSubmit={pay} className="grid gap-3 rounded-lg border border-line p-4 sm:grid-cols-[120px_140px_1fr_auto] sm:items-end">
-          <Input label="Meses" type="number" min={1} max={12} value={months} onChange={(e) => setMonths(Number(e.target.value))} />
-          <Input label="Valor pago (R$)" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <IntegerInput label="Meses" min={1} max={12} value={months} onValueChange={(v) => setMonths(Number(v))} />
+          <MoneyInput label="Valor pago (R$)" min={0} max={1000000} value={amount} onValueChange={setAmount} />
           <Input label="Observação" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ex.: Pix de 10/01" />
           <Button type="submit" variant="primary" loading={busy === "pay"}>
             Registrar pagamento

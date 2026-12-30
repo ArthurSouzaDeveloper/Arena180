@@ -17,6 +17,7 @@ import { Alert } from "../components/ui/Alert";
 import { Skeleton } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { BouncingCheck, JumpingText, PrintedTicket, Ripple } from "../components/Motion";
+import { PhoneInput } from "../components/ui/NumberFields";
 
 const CANCEL_HOURS = 24;
 const DAYS_AHEAD = 14;
@@ -41,15 +42,11 @@ function CustomerFields({
   return (
     <div className="space-y-4">
       <Input label="Nome completo" required autoComplete="name" value={name} onChange={(e) => onName(e.target.value)} />
-      <Input
+      <PhoneInput
         label="Celular com DDD"
         required
-        type="tel"
-        inputMode="tel"
-        autoComplete="tel"
-        placeholder="(11) 99999-9999"
         value={phone}
-        onChange={(e) => onPhone(e.target.value)}
+        onValueChange={onPhone}
         hint="Utilizado pela arena para contato sobre a reserva."
       />
       <div className="rounded-xl border border-line bg-surface-raised p-4 text-sm">

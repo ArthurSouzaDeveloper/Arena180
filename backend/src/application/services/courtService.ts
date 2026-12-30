@@ -13,9 +13,9 @@ interface CreateCourtInput {
   slotMinutes?: number;
   extraBlockMinutes?: number;
   extraBlockPrice?: number;
-  mensalistaHourlyRate?: number;
-  sport?: string;
-  description?: string;
+  mensalistaHourlyRate?: number | null;
+  sport?: string | null;
+  description?: string | null;
 }
 
 interface UpdateCourtInput {

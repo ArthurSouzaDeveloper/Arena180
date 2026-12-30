@@ -14,6 +14,7 @@ import { Modal } from "../components/ui/Modal";
 import { Badge } from "../components/ui/Badge";
 import { SkeletonRows } from "../components/ui/Skeleton";
 import { EmptyState } from "../components/ui/EmptyState";
+import { IntegerInput, MoneyInput, PhoneInput } from "../components/ui/NumberFields";
 
 const STATUS: Record<TournamentStatus, { label: string; tone: "info" | "ok" | "neutral" }> = {
   INSCRICOES: { label: "Inscrições abertas", tone: "info" },
@@ -131,7 +132,7 @@ function NewTournamentModal({ onClose, onCreated }: { onClose: () => void; onCre
             <option value="PONTOS_CORRIDOS">Pontos corridos</option>
           </Select>
           <Input label="Começa em" type="date" value={form.startDate} onChange={set("startDate")} required />
-          <Input label="Inscrição por time (R$)" type="number" min={0} step="0.01" value={form.entryFee} onChange={set("entryFee")} hint="Deixe em branco para inscrição gratuita." />
+          <MoneyInput label="Inscrição por time (R$)" min={0} value={form.entryFee} onValueChange={(entryFee) => setForm({ ...form, entryFee })} hint="Deixe em branco para inscrição gratuita." />
         </div>
         {error && <p className="text-sm text-bad">{error}</p>}
         <div className="flex justify-end gap-2">
@@ -268,7 +269,7 @@ function TournamentModal({ id, onClose, onChanged }: { id: string; onClose: () =
               <form onSubmit={addTeam} className="mt-3 grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-end">
                 <Input label="Time" value={team.name} onChange={(e) => setTeam({ ...team, name: e.target.value })} required />
                 <Input label="Responsável" value={team.contactName} onChange={(e) => setTeam({ ...team, contactName: e.target.value })} />
-                <Input label="Celular" inputMode="tel" value={team.contactPhone} onChange={(e) => setTeam({ ...team, contactPhone: e.target.value })} />
+                <PhoneInput label="Celular" value={team.contactPhone} onValueChange={(contactPhone) => setTeam({ ...team, contactPhone })} />
                 <Button type="submit" icon={<Plus className="h-4 w-4" />}>
                   Inscrever
                 </Button>
@@ -440,9 +441,9 @@ function ScoreModal({ match, teamName, knockout, onClose, onSaved }: { match: To
     <Modal open onClose={onClose} size="sm" title={`${teamName(match.teamAId)} x ${teamName(match.teamBId)}`} description={knockout ? "No mata-mata não tem empate: lance o placar com o desempate." : undefined}>
       <div className="space-y-4">
         <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-3">
-          <Input label={teamName(match.teamAId) ?? ""} type="number" min={0} value={a} onChange={(e) => setA(e.target.value)} className="text-center" />
+          <IntegerInput label={teamName(match.teamAId) ?? ""} min={0} max={999} value={a} onValueChange={setA} className="text-center" />
           <span className="pb-2.5 text-ink-muted">x</span>
-          <Input label={teamName(match.teamBId) ?? ""} type="number" min={0} value={b} onChange={(e) => setB(e.target.value)} className="text-center" />
+          <IntegerInput label={teamName(match.teamBId) ?? ""} min={0} max={999} value={b} onValueChange={setB} className="text-center" />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Input label="Quadra" value={court} onChange={(e) => setCourt(e.target.value)} />
